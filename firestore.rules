@@ -1,0 +1,170 @@
+rules_version = '2';
+// Regras de segurança do 6mm — cole no Console do Firebase > Firestore Database > Regras > Publicar
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() { return signed() && exists(/databases/$(database)/documents/admins/$(uid())); }
+    function active() { return signed() && !exists(/databases/$(database)/documents/banned/$(uid())); }
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(uid())); }
+    function myType() { return get(/databases/$(database)/documents/users/$(uid())).data.type; }
+    function mutual(other) { return exists(/databases/$(database)/documents/follows/$(uid() + '_' + other)); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function isNow(v) { return v == request.time; }
+
+    // ---------- administração ----------
+    // Para tornar alguém Administrador: crie no Console o documento admins/{UID da pessoa}.
+    match /admins/{id} { allow get: if signed() && id == uid(); allow list, write: if false; }
+    match /banned/{id} { allow read: if signed(); allow write: if isAdmin(); }
+    match /reports/{id} {
+      allow create: if active() && request.resource.data.by == uid() && str(request.resource.data.reason, 1, 120);
+      allow read, delete: if isAdmin();
+    }
+
+    // ---------- perfis ----------
+    // users: cartão público (nome, foto, tipo, cidade). O tipo não muda depois de criado.
+    match /users/{id} {
+      allow read: if signed();
+      allow create: if active() && id == uid()
+        && request.resource.data.type in ['operador', 'equipe', 'associacao', 'lojista', 'armeiro']
+        && str(request.resource.data.name, 2, 60) && request.resource.data.private is bool
+        && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt);
+      allow update: if active() && id == uid()
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.termsAt == resource.data.termsAt
+        && str(request.resource.data.name, 2, 60);
+      allow delete: if isAdmin() || (signed() && id == uid());
+    }
+    // details: informações completas. Perfil privado: só quem se segue mutuamente.
+    match /details/{id} {
+      allow read: if signed() && (id == uid() || isAdmin() || mutual(id) || get(/databases/$(database)/documents/users/$(id)).data.private == false);
+      allow write: if active() && id == uid();
+      allow delete: if isAdmin();
+    }
+    // imagens comprimidas (substituem o Storage no plano gratuito)
+    match /media/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.owner == uid() && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000 && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,.*');
+      allow delete: if signed() && (resource.data.owner == uid() || isAdmin());
+    }
+
+    // ---------- seguir (sempre mútuo) ----------
+    match /followRequests/{id} {
+      allow get: if signed() && (id.split('_')[0] == uid() || id.split('_')[1] == uid());
+      allow list: if signed() && (resource.data.to == uid() || resource.data.from == uid());
+      allow create: if active() && request.resource.data.from == uid() && request.resource.data.to != uid()
+        && id == uid() + '_' + request.resource.data.to;
+      allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid());
+    }
+    match /follows/{id} {
+      allow read: if signed();
+      allow create: if active() && id == request.resource.data.a + '_' + request.resource.data.b && (
+        (uid() == request.resource.data.b && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.a + '_' + uid())))
+        || (uid() == request.resource.data.a && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.b + '_' + uid()))));
+      allow delete: if signed() && (resource.data.a == uid() || resource.data.b == uid());
+    }
+
+    // ---------- chancelas ----------
+    function validPair(k, a, b) {
+      return (k == 'membro' && a == 'operador' && b == 'equipe')
+        || (k == 'tl' && a == 'operador' && b == 'equipe')
+        || (k == 'filiacao' && ((a == 'equipe' && b == 'associacao') || (a == 'associacao' && b == 'equipe')))
+        || (k == 'armeiro' && a == 'armeiro' && b == 'equipe');
+    }
+    match /chancelas/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.from == uid() && request.resource.data.status == 'pending'
+        && id == request.resource.data.kind + '_' + uid() + '_' + request.resource.data.to
+        && validPair(request.resource.data.kind, myType(), get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type);
+      allow update: if active() && resource.data.to == uid() && onlyKeys(['status', 'acceptedAt'])
+        && request.resource.data.status == 'accepted';
+      allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid() || isAdmin());
+    }
+
+    // ---------- publicações ----------
+    match /posts/{id} {
+      allow read: if signed() && (resource.data.visibility == 'public' || resource.data.author == uid() || isAdmin() || mutual(resource.data.author));
+      allow create: if active() && hasProfile() && request.resource.data.author == uid()
+        && request.resource.data.visibility in ['public', 'private']
+        && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
+        && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
+      allow update: if active() && (
+        (resource.data.author == uid() && onlyKeys(['text', 'visibility']))
+        || (onlyKeys(['reactions']) && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()]))
+        || (onlyKeys(['commentCount']) && (request.resource.data.commentCount == resource.data.commentCount + 1
+                                          || request.resource.data.commentCount == resource.data.commentCount - 1)));
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+
+      match /comments/{cid} {
+        allow read: if signed();
+        allow create: if active() && request.resource.data.author == uid() && str(request.resource.data.text, 1, 1000) && isNow(request.resource.data.ts);
+        // apaga: quem comentou, o autor da publicação ou o administrador
+        allow delete: if signed() && (resource.data.author == uid() || get(/databases/$(database)/documents/posts/$(id)).data.author == uid() || isAdmin());
+      }
+    }
+
+    // ---------- eventos (só Equipes e Associações) ----------
+    match /events/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
+        && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2;
+      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+      match /rsvps/{u} {
+        allow read: if signed();
+        allow create, delete: if active() && u == uid();
+      }
+    }
+
+    // ---------- medalhas e brasões ----------
+    match /awards/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.by == uid() && (
+        (request.resource.data.kind == 'evento'
+          && get(/databases/$(database)/documents/events/$(request.resource.data.event)).data.author == uid()
+          && exists(/databases/$(database)/documents/events/$(request.resource.data.event)/rsvps/$(request.resource.data.to)))
+        || (request.resource.data.kind == 'brasao' && myType() == 'equipe'
+          && get(/databases/$(database)/documents/chancelas/$('membro_' + request.resource.data.to + '_' + uid())).data.status == 'accepted'));
+      allow delete: if signed() && (resource.data.by == uid() || isAdmin());
+    }
+
+    // ---------- lojistas e armeiros ----------
+    match /products/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.author == uid() && myType() in ['lojista', 'armeiro']
+        && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
+      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+    }
+    match /favorites/{id} {
+      allow read: if signed();
+      allow create: if active() && request.resource.data.user == uid() && id == uid() + '_' + request.resource.data.store;
+      allow delete: if signed() && resource.data.user == uid();
+    }
+
+    // ---------- mensagens diretas ----------
+    match /conversations/{cid} {
+      allow read: if signed() && uid() in resource.data.members;
+      allow create: if active() && request.resource.data.members.size() == 2 && uid() in request.resource.data.members
+        && cid == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      allow update: if active() && uid() in resource.data.members && request.resource.data.members == resource.data.members;
+      match /messages/{m} {
+        allow read: if signed() && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
+        allow create: if active() && request.resource.data.from == uid() && str(request.resource.data.text, 1, 2000)
+          && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
+        allow delete: if signed() && resource.data.from == uid();
+      }
+    }
+
+    // ---------- notificações ----------
+    match /notifications/{owner}/items/{id} {
+      allow read, delete: if signed() && owner == uid();
+      allow update: if signed() && owner == uid() && onlyKeys(['read']);
+      allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false;
+    }
+  }
+}

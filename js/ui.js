@@ -1,0 +1,156 @@
+// Utilitários de interface, imagens e cache de usuários
+import { db, doc, getDoc, setDoc, collection, serverTimestamp } from "./fb.js";
+
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const safeUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : "";
+
+export const TYPES = { operador: "Operador", equipe: "Equipe", associacao: "Associação", lojista: "Lojista", armeiro: "Armeiro" };
+export const TYPE_DESC = {
+  operador: "Jogador de Airsoft",
+  equipe: "Time ou squad",
+  associacao: "Associação ou federação",
+  lojista: "Loja de Airsoft",
+  armeiro: "Técnico de réplicas, pode ser vinculado a uma Equipe"
+};
+export const CLASSES = ["Assault", "DMR", "Sniper", "Suport"];
+export const SPECS = ["Médico", "Engenheiro", "Comunicante", "Navegador", "Team Leader"];
+export const EMO = ["👍", "🔥", "😂", "😮", "🎯", "💥"];
+export const SOCIAIS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["tiktok", "TikTok"], ["site", "Site"]];
+
+export const TERMS = "Ao criar seu perfil, você declara estar ciente de que não é dono do perfil criado: você apenas utiliza a rede social 6mm gratuitamente e pode deixar de fazer parte dela a qualquer momento, sem aviso prévio. Você também se compromete a respeitar as normas da comunidade e as leis vigentes no Brasil.";
+
+export const NORMAS = [
+  "Respeite todos os membros: sem ofensas, discriminação ou assédio.",
+  "Airsoft é esporte: nada de conteúdo com armas de fogo reais, munição real ou incentivo à violência.",
+  "Réplicas sempre com ponteira laranja ou vermelha, transportadas sem exposição.",
+  "Proibido anunciar produtos ilegais ou sem procedência.",
+  "Somente maiores de 18 anos.",
+  "Perfis que violarem estas normas podem ser excluídos pela administração."
+];
+
+// ---------- mensagens rápidas ----------
+export function toast(msg, ms = 3200) {
+  let t = $("#toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), ms);
+}
+export const errMsg = e => {
+  const c = e?.code || "";
+  if (c.includes("permission")) return "Sem permissão para essa ação.";
+  if (c.includes("unavailable")) return "Sem conexão. Tente de novo.";
+  if (c.includes("failed-precondition")) return "Falta criar um índice no Firestore (veja o guia, passo 6).";
+  return e?.message || String(e);
+};
+
+// ---------- janela modal ----------
+export function modal(title, html, onMount, onClose) {
+  const wrap = document.createElement("div");
+  wrap.className = "sheet";
+  wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="boxhead"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Fechar">✕</button></div><div class="boxbody">${html}</div></div>`;
+  document.body.append(wrap);
+  let open = true;
+  const close = () => { if (!open) return; open = false; wrap.remove(); document.removeEventListener("keydown", key); onClose?.(); };
+  const key = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", key);
+  wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("[data-close]")) close(); });
+  onMount?.(wrap.querySelector(".boxbody"), close);
+  wrap.querySelector(".boxbody input, .boxbody textarea, .boxbody select")?.focus();
+  return close;
+}
+export function confirmBox(text, okLabel = "Confirmar") {
+  return new Promise(res => {
+    let ok = false;
+    modal("Confirmar", `<p>${esc(text)}</p><div class="row"><button class="ghost" data-close>Cancelar</button><button class="pri" data-ok>${esc(okLabel)}</button></div>`,
+      (b, c) => { b.querySelector("[data-ok]").onclick = () => { ok = true; c(); }; },
+      () => res(ok));
+  });
+}
+
+// ---------- datas ----------
+export const toDate = t => t?.toDate ? t.toDate() : t instanceof Date ? t : typeof t === "number" ? new Date(t) : null;
+export function when(t) {
+  const d = toDate(t); if (!d) return "agora";
+  const m = (Date.now() - d) / 6e4;
+  if (m < 1) return "agora"; if (m < 60) return Math.floor(m) + " min"; if (m < 1440) return Math.floor(m / 60) + " h";
+  if (m < 10080) return Math.floor(m / 1440) + " d";
+  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+}
+export const fmtFull = t => { const d = toDate(t); return d ? d.toLocaleString("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
+
+// ---------- imagens (comprimidas e guardadas no Firestore, sem Storage) ----------
+const cache = new Map(), pending = new Map();
+function loadImage(file) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Imagem inválida")); i.src = URL.createObjectURL(file); });
+}
+export async function compress(file, max = 1080, target = 330000) {
+  if (!file.type.startsWith("image/")) throw new Error("Envie apenas imagens.");
+  const im = await loadImage(file);
+  let size = max, q = 0.78, out = "";
+  for (let i = 0; i < 8; i++) {
+    const s = Math.min(1, size / Math.max(im.width, im.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    out = c.toDataURL("image/jpeg", q);
+    if (out.length <= target) break;
+    if (q > 0.5) q -= 0.12; else size = Math.round(size * 0.8);
+  }
+  URL.revokeObjectURL(im.src);
+  if (out.length > 900000) throw new Error("Imagem grande demais.");
+  return out;
+}
+export async function saveMedia(file, owner, max = 1080) {
+  const data = await compress(file, max, max <= 400 ? 60000 : 330000);
+  const ref = doc(collection(db, "media"));
+  await setDoc(ref, { owner, data, ts: serverTimestamp() });
+  cache.set(ref.id, data);
+  return ref.id;
+}
+export const img = (id, cls = "", alt = "") => id ? `<img class="${cls}" data-media="${esc(id)}" alt="${esc(alt)}" loading="lazy">` : "";
+async function fill(el) {
+  const id = el.dataset.media;
+  if (cache.has(id)) { el.src = cache.get(id); return; }
+  if (!pending.has(id)) pending.set(id, getDoc(doc(db, "media", id)).then(s => {
+    const d = s.data()?.data;
+    if (typeof d === "string" && d.startsWith("data:image/")) { cache.set(id, d); return d; }
+  }).catch(() => null));
+  const d = await pending.get(id);
+  if (d) el.src = d; else el.classList.add("broken");
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); } }), { rootMargin: "400px" }) : null;
+export function hydrate(root = document) {
+  $$("img[data-media]:not([data-ok])", root).forEach(el => { el.dataset.ok = 1; io ? io.observe(el) : fill(el); });
+}
+
+// ---------- usuários (cache) ----------
+const ucache = new Map();
+export async function getUser(id) {
+  if (!id) return null;
+  if (!ucache.has(id)) ucache.set(id, getDoc(doc(db, "users", id)).then(s => s.exists() ? { id, ...s.data() } : null).catch(() => null));
+  return ucache.get(id);
+}
+export const forgetUser = id => ucache.delete(id);
+export async function getUsers(ids) {
+  const list = await Promise.all([...new Set(ids.filter(Boolean))].map(getUser));
+  return Object.fromEntries(list.filter(Boolean).map(u => [u.id, u]));
+}
+export const displayName = u => u?.name || "Perfil removido";
+export function avatar(u, cls = "av") {
+  if (u?.photo) return `<span class="${cls}">${img(u.photo, "", "")}</span>`;
+  const n = displayName(u), i = n.split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+  let h = 0; for (const c of String(u?.id || n)) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `<span class="${cls}" style="background:hsl(${h} 32% 34%)">${esc(i)}</span>`;
+}
+export const typeChip = t => t ? `<span class="chip t-${esc(t)}">${esc(TYPES[t] || t)}</span>` : "";
+export const userLink = u => `<a class="ulink" href="#perfil/${esc(u?.id || "")}">${avatar(u)}<span><b>${esc(displayName(u))}</b>${typeChip(u?.type)}</span></a>`;
+
+// links de vídeo (YouTube) → embed seguro
+export function ytId(url) {
+  const m = String(url || "").match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : "";
+}
+export const ytEmbed = url => { const id = ytId(url); return id ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="Vídeo" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ""; };
+export const mapsUrl = addr => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr || "");

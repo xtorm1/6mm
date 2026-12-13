@@ -1,0 +1,181 @@
+// Perfil: informações por tipo, seguir (mútuo), chancelas, membros x seguidores, medalhas, publicações
+import {
+  db, doc, getDoc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp
+} from "../fb.js";
+import { S } from "../state.js";
+import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
+import { followState, requestFollow, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES } from "../medals.js";
+import { mountPosts } from "./feed.js";
+import { productCard } from "./products.js";
+import { adminDeleteProfile } from "./admin.js";
+
+export async function renderProfile(el, id, alive) {
+  forgetUser(id);
+  const u = await getUser(id);
+  if (!alive()) return;
+  if (!u) { el.innerHTML = `<div class="empty"><h3>Perfil não encontrado</h3><p>Ele pode ter sido excluído.</p></div>`; return; }
+  const me = S.user.uid, mine = id === me;
+  const fstate = mine ? "self" : await followState(id).catch(() => "none");
+  const full = mine || S.admin || fstate === "mutual";
+  const canSee = full || !u.private;
+  const pq = full ? query(collection(db, "posts"), where("author", "==", id)) : query(collection(db, "posts"), where("author", "==", id), where("visibility", "==", "public"));
+  const [d, chs, nFollow, nPosts, awards] = await Promise.all([
+    canSee ? getDoc(doc(db, "details", id)).then(s => s.data() || {}).catch(() => ({})) : {},
+    chancelasOf(id).catch(() => []),
+    countOf(query(collection(db, "follows"), where("b", "==", id))),
+    countOf(pq),
+    getDocs(query(collection(db, "awards"), where("to", "==", id), limit(100))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => [])
+  ]);
+  if (!alive()) return;
+
+  // vínculos (chancelas aprovadas)
+  const other = c => c.from === id ? c.to : c.from;
+  const V = {
+    equipes: chs.filter(c => c.kind === "membro" && c.from === id).map(c => c.to),
+    tlDe: chs.filter(c => c.kind === "tl" && c.from === id).map(c => c.to),
+    tls: chs.filter(c => c.kind === "tl" && c.to === id),
+    membros: chs.filter(c => c.kind === "membro" && c.to === id),
+    filiadas: chs.filter(c => c.kind === "filiacao").map(other),
+    armeiros: chs.filter(c => c.kind === "armeiro" && c.to === id).map(c => c.from),
+    armeiroDe: chs.filter(c => c.kind === "armeiro" && c.from === id).map(c => c.to)
+  };
+  let followers = [];
+  if (canSee && (u.type === "equipe" || u.type === "associacao")) {
+    const fs = await getDocs(query(collection(db, "follows"), where("b", "==", id), limit(60))).catch(() => null);
+    followers = fs ? fs.docs.map(x => x.data().a) : [];
+  }
+  const people = await getUsers([...V.equipes, ...V.tlDe, ...V.tls.map(c => c.from), ...V.membros.map(c => c.from), ...V.filiadas, ...V.armeiros, ...V.armeiroDe, ...followers, ...awards.map(a => a.by)]);
+  if (!alive()) return;
+
+  // botões de ação
+  const myType = S.me.type, t = u.type, btns = [];
+  if (mine) {
+    btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
+  } else {
+    btns.push({
+      none: `<button class="pri" data-act="follow">Seguir</button>`,
+      sent: `<button class="ghost" data-act="cancel">Pedido enviado · cancelar</button>`,
+      received: `<button class="pri" data-act="accept">Aceitar pedido</button>`,
+      mutual: `<button class="ghost on" data-act="unfollow">Seguindo ✓</button>`
+    }[fstate]);
+    btns.push(`<a class="ghost" href="#msg/${esc(id)}" style="display:inline-grid;place-items:center;text-decoration:none">Mensagem</a>`);
+    const chBtn = async (kind, from, to, label) => {
+      const st = await chancelaState(kind, from, to);
+      return st === "accepted" ? `<button class="ghost on" data-ch="del/${kind}/${from}/${to}">✓ ${esc(label)}</button>`
+        : st === "pending" ? `<button class="ghost" data-ch="del/${kind}/${from}/${to}">${esc(label)}: pendente · cancelar</button>`
+          : `<button class="ghost" data-ch="req/${kind}/${from}/${to}">Pedir chancela: ${esc(label)}</button>`;
+    };
+    if (myType === "operador" && t === "equipe") { btns.push(await chBtn("membro", me, id, "Membro")); btns.push(await chBtn("tl", me, id, "Team Leader")); }
+    if ((myType === "equipe" && t === "associacao") || (myType === "associacao" && t === "equipe")) {
+      const rev = await chancelaState("filiacao", id, me);
+      btns.push(rev ? `<button class="ghost ${rev === "accepted" ? "on" : ""}" data-ch="del/filiacao/${id}/${me}">${rev === "accepted" ? "✓ Filiação" : "Pedido de filiação recebido (veja Alertas)"}</button>` : await chBtn("filiacao", me, id, "Filiação"));
+    }
+    if (myType === "armeiro" && t === "equipe") btns.push(await chBtn("armeiro", me, id, "Armeiro da Equipe"));
+    if (t === "lojista" || t === "armeiro") {
+      const fav = (await getDoc(doc(db, "favorites", me + "_" + id)).catch(() => null))?.exists();
+      btns.push(`<button class="ghost ${fav ? "on" : ""}" data-act="fav">${fav ? "★ Loja favorita" : "☆ Favoritar loja"}</button>`);
+    }
+    btns.push(`<button class="x" data-act="report">Denunciar</button>`);
+    if (S.admin) btns.push(`<button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
+  }
+  if (!alive()) return;
+
+  const plist = (ids, extra) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i])}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
+  const soc = d.socials || {};
+  const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
+  const isTeam = t === "equipe" && mine;
+  const lines = s => esc(s).split("\n").filter(Boolean).join("<br>");
+
+  let body = "";
+  if (!canSee) {
+    body = `<div class="lock-note">🔒<div><b>Perfil privado</b><p class="meta" style="margin:0">Peça para seguir. Quando vocês se seguirem mutuamente, as informações completas aparecem.</p></div></div>`;
+  } else {
+    body += `<div class="card">
+      ${d.bio ? `<p class="txt">${esc(d.bio)}</p>` : ""}
+      ${t === "operador" ? `<p><b>Classes:</b> ${(d.classes || []).map(c => `<span class="chip">${esc(c)}</span>`).join("") || "—"}</p>
+        <p><b>Especialidades:</b> ${specs.map(s => `<span class="chip ${s === "Team Leader" ? "o" : ""}">${esc(s)}</span>`).join("") || "—"}</p>` : ""}
+      ${d.mission ? `<p><b>Missão:</b> ${esc(d.mission)}</p>` : ""}
+      ${d.board ? `<p><b>Quadro diretivo</b><br>${lines(d.board)}</p>` : ""}
+      ${d.contact ? `<p><b>Contato:</b> ${esc(d.contact)}</p>` : ""}
+      ${safeUrl(d.ecommerce) ? `<p><a class="pri" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(safeUrl(d.ecommerce))}" target="_blank" rel="noopener">Visitar loja online</a></p>` : ""}
+      ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
+    </div>`;
+    // vínculos por tipo
+    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}`;
+    if (t === "equipe") {
+      body += `<h3 class="sub">Team Leader chancelado</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
+      body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
+      body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
+    }
+    if (t === "associacao") {
+      body += `<h3 class="sub">Equipes filiadas (${V.filiadas.length})</h3>${plist(V.filiadas)}`;
+      body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
+    }
+    if (t === "armeiro") body += `<h3 class="sub">Equipe vinculada</h3>${plist(V.armeiroDe)}`;
+    // medalhas e brasões
+    const auto = [postMedal(nPosts || 0), veteranMedal(u.createdAt?.toMillis?.())].join("");
+    const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
+    const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color)).join("");
+    body += `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}`;
+    if (t === "lojista" || t === "armeiro") body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
+    body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
+  }
+
+  el.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="cover"></div>
+    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div style="padding:0 14px 14px"><div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}</div>
+    <div class="row" style="justify-content:flex-start">${btns.join("")}</div></div></div>${body}`;
+
+  if (canSee) {
+    const list = mountPosts($("#uposts", el), '<p class="meta">Nenhuma publicação.</p>');
+    getDocs(query(pq, orderBy("ts", "desc"), limit(30))).then(s => alive() && list.set(s.docs.map(x => ({ id: x.id, ...x.data() }))))
+      .catch(e => { if (alive()) $("#uposts", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });
+    if ($("#uprods", el)) getDocs(query(collection(db, "products"), where("author", "==", id), orderBy("ts", "desc"), limit(30)))
+      .then(s => { if (alive()) $("#uprods", el).innerHTML = s.docs.map(x => productCard({ id: x.id, ...x.data() }, u)).join("") || '<p class="meta">Nenhum produto.</p>'; })
+      .catch(e => { if (alive()) $("#uprods", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });
+  }
+
+  el.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const a = b.dataset.act;
+    try {
+      if (a === "follow") { await requestFollow(id); toast(u.private ? "Pedido enviado." : "Pedido enviado. Quando aceito, vocês passam a se seguir."); }
+      else if (a === "cancel") await cancelFollow(id);
+      else if (a === "accept") { await acceptFollow(id); toast("Agora vocês se seguem."); }
+      else if (a === "unfollow") { if (!await confirmBox("Deixar de seguir? Vocês deixam de se seguir mutuamente.", "Deixar de seguir")) return; await unfollow(id); }
+      else if (a === "fav") {
+        const ref = doc(db, "favorites", me + "_" + id);
+        if (b.classList.contains("on")) await deleteDoc(ref); else { await setDoc(ref, { user: me, store: id, ts: serverTimestamp() }); notify(id, "fav"); }
+      }
+      else if (a === "report") return report("user", id, id);
+      else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
+      else if (b.dataset.ch) {
+        const [op, kind, from, to] = b.dataset.ch.split("/");
+        if (op === "req") { await requestChancela(kind, to); toast("Pedido de chancela enviado."); }
+        else { if (!await confirmBox("Desfazer esta chancela?", "Desfazer")) return; await removeChancela(chId(kind, from, to)); }
+      }
+      else if (b.dataset.rm) { if (!await confirmBox("Remover este vínculo?", "Remover")) return; await removeChancela(b.dataset.rm); }
+      else if (b.dataset.br) return giveBrasao(b.dataset.br, people[b.dataset.br]);
+      else return;
+      renderProfile(el, id, alive);
+    } catch (err) { toast(errMsg(err)); }
+  };
+}
+
+function giveBrasao(to, u) {
+  modal("Outorgar brasão", `<form><p>Para <b>${esc(u?.name || "")}</b></p>
+    <label>Nome do brasão<input name="t" required maxlength="40" placeholder="Ex.: Operação Noite Fria 2026"></label>
+    <fieldset><legend>Cor</legend><div class="checks">${BRASAO_CORES.map((c, i) => `<label><input type="radio" name="c" value="${c}" ${i ? "" : "checked"}><span style="display:inline-block;width:20px;height:20px;border-radius:4px;background:${c}"></span></label>`).join("")}</div></fieldset>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Outorgar</button></div></form>`, (b, close) => {
+    b.querySelector("form").onsubmit = async e => {
+      e.preventDefault(); const f = e.target;
+      try {
+        await addDoc(collection(db, "awards"), { kind: "brasao", by: S.user.uid, to, team: S.me.name, title: f.t.value.trim(), color: f.c.value, ts: serverTimestamp() });
+        notify(to, "award", "", "Brasão: " + f.t.value.trim()); close(); toast("Brasão outorgado.");
+      } catch (err) { toast(errMsg(err)); }
+    };
+  });
+}

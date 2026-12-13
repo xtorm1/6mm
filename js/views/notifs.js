@@ -1,0 +1,73 @@
+// Alertas: pedidos para seguir, pedidos de chancela e notificações
+import { db, doc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, writeBatch } from "../fb.js";
+import { S, track } from "../state.js";
+import { $, esc, toast, errMsg, getUser, getUsers, avatar, userLink, displayName, when } from "../ui.js";
+import { acceptFollow, declineFollow, acceptChancela, removeChancela, KINDS } from "../data.js";
+
+const TXT = {
+  follow_req: () => "pediu para seguir você",
+  follow_ok: () => "aceitou seu pedido. Agora vocês se seguem",
+  reaction: n => `reagiu ${n.text} à sua publicação`,
+  comment: n => `comentou: “${n.text}”`,
+  share: () => "compartilhou sua publicação",
+  chancela_req: n => `pediu chancela: ${KINDS[n.text] || n.text}`,
+  chancela_ok: n => `aprovou sua chancela: ${KINDS[n.text] || n.text}`,
+  award: n => `outorgou a você: ${n.text}`,
+  rsvp: n => `confirmou presença em ${n.text}`,
+  product: n => `publicou um produto: ${n.text}`,
+  fav: () => "favoritou sua loja",
+  dm: n => `enviou uma mensagem: “${n.text}”`
+};
+const LINK = n => ({
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", product: "#produtos",
+  dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
+}[n.type] || "#perfil/" + n.from);
+
+export async function notifText(n) {
+  const u = await getUser(n.from);
+  return `${displayName(u)} ${(TXT[n.type] || (() => "interagiu com você"))(n)}`;
+}
+
+export async function renderNotifs(el, _, alive) {
+  const me = S.user.uid;
+  el.innerHTML = `<div class="col"><div class="sec"><div><h2>Alertas</h2><p>Pedidos e notificações.</p></div></div>
+    <div id="reqs"></div>
+    <h3 class="sub">Notificações</h3><div class="card" id="nl" style="padding:0"><p class="meta" style="padding:12px">Carregando…</p></div>
+    <p class="meta" style="margin-top:12px">Avisos no navegador: ative em Perfil › Editar perfil. Notificações com o app fechado (push) exigem o plano Blaze do Firebase.</p></div>`;
+
+  let fr = [], ch = [];
+  const drawReqs = async () => {
+    const us = await getUsers([...fr.map(r => r.from), ...ch.map(c => c.from)]);
+    if (!alive()) return;
+    $("#reqs", el).innerHTML = (fr.length || ch.length) ? `<h3 class="sub">Pedidos (${fr.length + ch.length})</h3>
+      ${fr.map(r => `<div class="card"><div class="ch">${userLink(us[r.from])}<small>quer seguir você · ${when(r.ts)}</small></div>
+        <div class="row" style="justify-content:flex-start"><button class="pri" data-fa="${esc(r.from)}">Aceitar</button><button class="ghost" data-fd="${esc(r.from)}">Recusar</button></div></div>`).join("")}
+      ${ch.map(c => `<div class="card"><div class="ch">${userLink(us[c.from])}<small>pede chancela: <b>${esc(KINDS[c.kind] || c.kind)}</b> · ${when(c.ts)}</small></div>
+        <div class="row" style="justify-content:flex-start"><button class="pri" data-ca="${esc(c.id)}">Aprovar</button><button class="ghost" data-cd="${esc(c.id)}">Recusar</button></div></div>`).join("")}` : "";
+  };
+  track(onSnapshot(query(collection(db, "followRequests"), where("to", "==", me), limit(100)), s => { fr = s.docs.map(d => d.data()); drawReqs(); }, () => { }));
+  track(onSnapshot(query(collection(db, "chancelas"), where("to", "==", me), where("status", "==", "pending"), limit(100)), s => { ch = s.docs.map(d => ({ id: d.id, ...d.data() })); drawReqs(); }, () => { }));
+
+  track(onSnapshot(query(collection(db, "notifications", me, "items"), orderBy("ts", "desc"), limit(80)), async s => {
+    const ns = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    const us = await getUsers(ns.map(n => n.from));
+    if (!alive()) return;
+    $("#nl", el).innerHTML = ns.map(n => `<a class="notif ${n.read ? "" : "new"}" href="${esc(LINK(n))}">${avatar(us[n.from])}<span style="flex:1"><b>${esc(displayName(us[n.from]))}</b> ${esc((TXT[n.type] || (() => "interagiu com você"))(n))}<br><small class="meta">${when(n.ts)}</small></span></a>`).join("")
+      || '<p class="meta" style="padding:12px">Nenhuma notificação.</p>';
+    const unread = s.docs.filter(d => !d.data().read);
+    if (unread.length) {
+      const b = writeBatch(db); unread.slice(0, 400).forEach(d => b.update(d.ref, { read: true }));
+      setTimeout(() => b.commit().catch(() => { }), 1500);
+    }
+  }, err => { if (alive()) $("#nl", el).innerHTML = `<p class="meta" style="padding:12px">${esc(errMsg(err))}</p>`; }));
+
+  el.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    try {
+      if (b.dataset.fa) { await acceptFollow(b.dataset.fa); toast("Agora vocês se seguem."); }
+      if (b.dataset.fd) await declineFollow(b.dataset.fd);
+      if (b.dataset.ca) { const c = ch.find(x => x.id === b.dataset.ca); await acceptChancela(c.id, c); toast("Chancela aprovada."); }
+      if (b.dataset.cd) await removeChancela(b.dataset.cd);
+    } catch (err) { toast(errMsg(err)); }
+  };
+}

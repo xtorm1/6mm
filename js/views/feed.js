@@ -1,0 +1,207 @@
+// Feed geral: publicar, reagir com emojis, comentar, compartilhar
+import {
+  db, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot,
+  serverTimestamp, writeBatch, deleteField, increment
+} from "../fb.js";
+import { S, track } from "../state.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO } from "../ui.js";
+import { notify, report, myMutuals } from "../data.js";
+
+// ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
+export function mountPosts(box, emptyHtml = "") {
+  let posts = [], users = {}, pick = null, pending = false;
+  const open = new Set(), comments = new Map(), shared = new Map();
+  const me = () => S.user.uid;
+
+  async function prepare() {
+    const need = posts.filter(p => p.shareOf?.id && !shared.has(p.shareOf.id)).map(p => p.shareOf.id);
+    await Promise.all([...new Set(need)].map(async id => {
+      try { const s = await getDoc(doc(db, "posts", id)); shared.set(id, s.exists() ? { id, ...s.data() } : null); } catch { shared.set(id, null); }
+    }));
+    const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author)];
+    Object.assign(users, await getUsers(ids.filter(i => !users[i])));
+  }
+  const pics = list => list?.length ? `<div class="pics">${list.map(m => img(m, "", "Foto da publicação")).join("")}</div>` : "";
+  function card(p) {
+    const u = users[p.author], mine = p.author === me();
+    const rx = p.reactions || {}, my = rx[me()], cnt = {};
+    Object.values(rx).forEach(e => { if (EMO.includes(e)) cnt[e] = (cnt[e] || 0) + 1; });
+    const sh = p.shareOf?.id ? shared.get(p.shareOf.id) : null;
+    const cms = comments.get(p.id) || [];
+    return `<article class="card" data-id="${esc(p.id)}">
+      <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.visibility === "private" ? " · privado" : ""}</small>
+        ${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
+      ${p.text ? `<p class="txt">${esc(p.text)}</p>` : ""}
+      ${pics(p.media)}
+      ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${esc(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
+      <div class="acts">
+        <button data-pick="${esc(p.id)}" class="${my ? "on" : ""}" aria-expanded="${pick === p.id}">${my ? `<span class="emo">${my}</span> Reagiu` : "Reagir"}</button>
+        <button data-cm="${esc(p.id)}" aria-expanded="${open.has(p.id)}">Comentar${p.commentCount ? " · " + p.commentCount : ""}</button>
+        <button data-share="${esc(p.id)}">Compartilhar</button>
+        <span class="rx">${EMO.filter(e => cnt[e]).map(e => `<span><span class="emo">${e}</span> ${cnt[e]}</span>`).join("")}</span>
+      </div>
+      ${pick === p.id ? `<div class="picker" role="group" aria-label="Escolha uma reação">${EMO.map(e => `<button data-emo="${esc(p.id)}" data-e="${e}" class="${e === my ? "on" : ""}">${e}</button>`).join("")}</div>` : ""}
+      ${open.has(p.id) ? `<div class="cms">${cms.map(c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${esc(c.text)} <small class="meta">${when(c.ts)}</small>
+        ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`).join("") || '<p class="meta">Nenhum comentário ainda.</p>'}
+        <form class="cf" data-post="${esc(p.id)}"><input name="t" placeholder="Escreva um comentário…" aria-label="Comentário" maxlength="1000" autocomplete="off"><button class="pri">Enviar</button></form></div>` : ""}
+    </article>`;
+  }
+  function draw() {
+    const a = document.activeElement;
+    if (a && box.contains(a) && a.matches("input,textarea")) { pending = true; return; }
+    pending = false;
+    box.innerHTML = posts.length ? posts.map(card).join("") : emptyHtml;
+  }
+  box.addEventListener("focusout", () => setTimeout(() => { if (pending) draw(); }, 0));
+  const find = id => posts.find(p => p.id === id);
+  async function loadComments(pid) {
+    const s = await getDocs(query(collection(db, "posts", pid, "comments"), orderBy("ts"), limit(200)));
+    comments.set(pid, s.docs.map(d => ({ id: d.id, ...d.data() })));
+    await prepare(); draw();
+  }
+
+  box.addEventListener("click", async e => {
+    const t = e.target.closest("button"); if (!t) return;
+    const d = t.dataset;
+    try {
+      if (d.pick) { pick = pick === d.pick ? null : d.pick; return draw(); }
+      if (d.emo) {
+        const p = find(d.emo), cur = p?.reactions?.[me()]; pick = null;
+        const same = cur === d.e;
+        p.reactions = { ...(p.reactions || {}) }; if (same) delete p.reactions[me()]; else p.reactions[me()] = d.e; draw();
+        await updateDoc(doc(db, "posts", d.emo), { ["reactions." + me()]: same ? deleteField() : d.e });
+        if (!same && !cur) notify(p.author, "reaction", p.id, d.e);
+        return;
+      }
+      if (d.cm) { if (open.has(d.cm)) { open.delete(d.cm); draw(); } else { open.add(d.cm); draw(); await loadComments(d.cm); box.querySelector(`form[data-post="${CSS.escape(d.cm)}"] input`)?.focus(); } return; }
+      if (d.share) return share(find(d.share));
+      if (d.rep) { const [k, ref, tg] = d.rep.split("/"); return report(k, ref, tg); }
+      if (d.delpost) {
+        if (!await confirmBox("Apagar esta publicação?", "Apagar")) return;
+        const p = find(d.delpost);
+        await deleteDoc(doc(db, "posts", d.delpost));
+        if (p?.author === me()) for (const m of p.media || []) deleteDoc(doc(db, "media", m)).catch(() => { });
+        posts = posts.filter(x => x.id !== d.delpost); draw(); toast("Publicação apagada.");
+        return;
+      }
+      if (d.delcm) {
+        const [pid, cid] = d.delcm.split("/");
+        if (!await confirmBox("Apagar este comentário?", "Apagar")) return;
+        const b = writeBatch(db);
+        b.delete(doc(db, "posts", pid, "comments", cid));
+        b.update(doc(db, "posts", pid), { commentCount: increment(-1) });
+        await b.commit();
+        const p = find(pid); if (p) p.commentCount = Math.max(0, (p.commentCount || 1) - 1);
+        await loadComments(pid);
+      }
+    } catch (err) { toast(errMsg(err)); }
+  });
+  box.addEventListener("submit", async e => {
+    const f = e.target.closest(".cf"); if (!f) return; e.preventDefault();
+    const text = f.t.value.trim(); if (!text) return;
+    const pid = f.dataset.post, p = find(pid);
+    f.t.value = ""; f.t.blur();
+    try {
+      const b = writeBatch(db), ref = doc(collection(db, "posts", pid, "comments"));
+      b.set(ref, { author: me(), text, ts: serverTimestamp() });
+      b.update(doc(db, "posts", pid), { commentCount: increment(1) });
+      await b.commit();
+      if (p) p.commentCount = (p.commentCount || 0) + 1;
+      notify(p?.author, "comment", pid, text);
+      await loadComments(pid);
+    } catch (err) { toast(errMsg(err)); }
+  });
+
+  function share(p) {
+    if (!p) return;
+    const orig = p.shareOf?.id ? { id: p.shareOf.id, author: p.shareOf.author } : { id: p.id, author: p.author };
+    modal("Compartilhar", `<form><label>Comentário (opcional)<textarea name="t" rows="3" maxlength="3000"></textarea></label>
+      <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Compartilhar</button></div></form>`, (b, close) => {
+      b.querySelector("form").onsubmit = async e => {
+        e.preventDefault();
+        try { await createPost(e.target.t.value.trim(), [], orig); notify(orig.author, "share", orig.id); close(); toast("Compartilhado no seu perfil e no feed."); }
+        catch (err) { toast(errMsg(err)); }
+      };
+    });
+  }
+
+  return {
+    async set(list) { posts = list; await prepare(); draw(); },
+    get list() { return posts; }
+  };
+}
+
+export async function createPost(text, files = [], shareOf = null) {
+  const media = [];
+  for (const f of files.slice(0, 4)) media.push(await saveMedia(f, S.user.uid));
+  const ref = doc(collection(db, "posts"));
+  await setDoc(ref, {
+    author: S.user.uid, authorType: S.me.type, text: text.slice(0, 3000), media, shareOf: shareOf || null,
+    visibility: S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp()
+  });
+  return ref.id;
+}
+
+// ---------- tela do feed ----------
+export async function renderFeed(el, _, alive) {
+  let sort = "recentes", tf = "todos", pub = [], priv = [];
+  el.innerHTML = `<div class="col">
+    <form class="card" id="comp">
+      <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
+      <textarea name="t" rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento…" aria-label="Nova publicação"></textarea>
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <label class="ghost" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Fotos (até 4)<input type="file" name="f" accept="image/*" multiple hidden></label>
+        <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
+    </form>
+    <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div id="posts"><p class="meta">Carregando publicações…</p></div></div>`;
+  const list = mountPosts($("#posts", el), `<div class="empty"><h3>Rádio em silêncio</h3><p>Nenhuma publicação por aqui ainda. Seja o primeiro!</p></div>`);
+  const score = p => (Object.keys(p.reactions || {}).length * 2 + (p.commentCount || 0) * 3 + 1) / Math.pow(((Date.now() - (p.ts?.toMillis?.() || Date.now())) / 36e5) + 2, 0.8);
+  const show = () => {
+    const seen = new Set(), all = [...pub, ...priv].filter(p => !seen.has(p.id) && seen.add(p.id));
+    let v = tf === "todos" ? all : all.filter(p => p.authorType === tf);
+    v.sort(sort === "recentes" ? (a, b) => (b.ts?.toMillis?.() || Infinity) - (a.ts?.toMillis?.() || Infinity) : (a, b) => score(b) - score(a));
+    list.set(v);
+  };
+  track(onSnapshot(query(collection(db, "posts"), where("visibility", "==", "public"), orderBy("ts", "desc"), limit(80)),
+    s => { pub = s.docs.map(d => ({ id: d.id, ...d.data() })); if (alive()) show(); },
+    err => { if (alive()) $("#posts", el).innerHTML = `<div class="empty"><p>${esc(errMsg(err))}</p></div>`; }));
+  // publicações privadas: as minhas e as de quem eu sigo mutuamente
+  (async () => {
+    try {
+      const ids = [S.user.uid, ...(await myMutuals())].slice(0, 25);
+      const us = await getUsers(ids);
+      const privIds = ids.filter(i => us[i]?.private);
+      const res = await Promise.all(privIds.map(i => getDocs(query(collection(db, "posts"), where("author", "==", i), orderBy("ts", "desc"), limit(15))).catch(() => null)));
+      priv = res.filter(Boolean).flatMap(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).filter(p => p.visibility === "private");
+      if (alive() && priv.length) show();
+    } catch { }
+  })();
+  $("#sort", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; sort = b.dataset.s; $$on("#sort", el, b); show(); };
+  $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); show(); };
+  const comp = $("#comp", el);
+  comp.f.onchange = () => { $("#nf", el).textContent = comp.f.files.length ? `${Math.min(4, comp.f.files.length)} foto(s)` : ""; };
+  comp.onsubmit = async e => {
+    e.preventDefault();
+    const text = comp.t.value.trim(), files = [...comp.f.files];
+    if (!text && !files.length) return toast("Escreva algo ou escolha uma foto.");
+    const b = comp.querySelector(".pri"); b.disabled = true; b.textContent = "Publicando…";
+    try {
+      const id = await createPost(text, files);
+      comp.reset(); $("#nf", el).textContent = "";
+      if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }
+      toast("Publicado!");
+    } catch (err) { toast(errMsg(err)); }
+    b.disabled = false; b.textContent = "Publicar";
+  };
+}
+function $$on(sel, el, btn) { el.querySelectorAll(sel + " button").forEach(x => x.classList.toggle("on", x === btn)); }
+
+// ---------- publicação única (links de notificações) ----------
+export async function renderPost(el, id, alive) {
+  el.innerHTML = `<div class="col"><p><a href="#feed">← Voltar ao feed</a></p><div id="one"></div></div>`;
+  const list = mountPosts($("#one", el), `<div class="empty"><h3>Publicação indisponível</h3><p>Ela foi apagada ou é de um perfil privado.</p></div>`);
+  try { const s = await getDoc(doc(db, "posts", id)); if (alive()) list.set(s.exists() ? [{ id, ...s.data() }] : []); }
+  catch { if (alive()) list.set([]); }
+}
