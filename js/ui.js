@@ -15,7 +15,7 @@ export const TYPE_DESC = {
   armeiro: "Técnico de réplicas, pode ser vinculado a uma Equipe"
 };
 export const CLASSES = ["Assault", "DMR", "Sniper", "Suport"];
-export const SPECS = ["Médico", "Engenheiro", "Comunicante", "Navegador", "Team Leader"];
+export const SPECS = ["Médico", "Engenheiro", "Comunicante", "Navegador", "Inteligência", "Team Leader"];
 export const EMO = ["👍", "🔥", "😂", "😮", "🎯", "💥"];
 export const SOCIAIS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["tiktok", "TikTok"], ["site", "Site"]];
 

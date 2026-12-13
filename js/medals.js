@@ -10,6 +10,7 @@ const I = {
   engenheiro: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z" stroke-width="2"/>',
   navegador: '<circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M12 5l3 7-3 7-3-7z" fill="#fff"/>',
   comunicante: '<path d="M9 9h6v12H9zM12 9V2M5 6a9 9 0 0 1 0 8M19 6a9 9 0 0 0 0 8" stroke-width="2"/>',
+  inteligencia: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
   tl: '<path d="M12 2l3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5L7 14.5l-5-5 7-1z" fill="#fff"/>',
   posts: '<path d="M4 4h16v11H9l-5 5z" stroke-width="2"/><path d="M8 9h8M8 12h5" stroke-width="2"/>',
   veterano: '<path d="M4 8l8-5 8 5M4 14l8-5 8 5M4 20l8-5 8 5" stroke-width="2.2"/>'
@@ -19,7 +20,7 @@ const I = {
 export const EVENT_MEDALS = {
   assault: ["Assault", "#b5452b"], dmr: ["DMR", "#6b7d2e"], sniper: ["Sniper", "#3f5a3a"], suport: ["Suport", "#7a5a2b"],
   medico: ["Médico", "#b8282d"], engenheiro: ["Engenheiro", "#4a5d6e"], navegador: ["Navegador", "#2f6f73"],
-  comunicante: ["Comunicante", "#d9631a"], tl: ["Team Leader", "#1f2a14"]
+  comunicante: ["Comunicante", "#d9631a"], inteligencia: ["Inteligência", "#5b3f73"], tl: ["Team Leader", "#1f2a14"]
 };
 const TIER = { bronze: ["#b0753a", "#8a5527"], prata: ["#a9b0b8", "#7c848d"], ouro: ["#d4a52a", "#a87d12"], platina: ["#7fb6c2", "#4f8996"] };
 
