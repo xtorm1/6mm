@@ -31,7 +31,7 @@ function loadQR() {
 
 export function openDonate() {
   const opts = [["1", "R$ 1"], ["5", "R$ 5"], ["10", "R$ 10"], ["livre", "Outro valor"]];
-  modal("Apoie o 6mm", `<p>O 6mm é gratuito e feito por quem joga Airsoft. Se quiser ajudar a manter e melhorar o site, contribua com qualquer valor via Pix.</p>
+  modal("Apoie o 6mm", `<button class="ghost" id="pixback" style="margin-bottom:10px">← Voltar</button><p>O 6mm é gratuito e feito por quem joga Airsoft. Se quiser ajudar a manter e melhorar o site, contribua com qualquer valor via Pix.</p>
     <div class="pixopts" role="group" aria-label="Escolha o valor">${opts.map(([k, l], i) => `<button class="ghost ${i === 1 ? "on" : ""}" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="pixbox"><div id="pixqr" class="pixqr" aria-label="QR Code Pix"></div>
       <p class="meta" id="pixtip"></p>
@@ -40,6 +40,7 @@ export function openDonate() {
       <p class="meta" style="margin-top:12px">Chave Pix (celular): <b>${esc(CHAVE)}</b> <button class="x" id="keycopy">copiar chave</button></p></div>
     <button class="ghost" id="pixhome" style="width:100%;margin-top:14px">← Voltar à tela inicial</button>`, (b, close) => {
     b.querySelector("#pixhome").onclick = () => { close(); location.hash = "#feed"; };
+    b.querySelector("#pixback").onclick = () => { close(); location.hash = "#feed"; };
     const show = v => {
       const code = PIX[v];
       b.querySelector("#pixcode").value = code;
