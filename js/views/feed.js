@@ -6,6 +6,7 @@ import {
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
+import { encodeMentions, richText } from "../mention.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
@@ -29,14 +30,14 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     const sh = p.shareOf?.id ? shared.get(p.shareOf.id) : null;
     const full = open.has(p.id) && comments.has(p.id), total = p.commentCount || 0;
     const cms = full ? comments.get(p.id) : (previews.get(p.id)?.list || []);
-    const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${esc(c.text)} <small class="meta">${when(c.ts)}</small>
+    const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${richText(c.text)} <small class="meta">${when(c.ts)}</small>
         ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`;
     return `<article class="card" data-id="${esc(p.id)}">
       <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
-      ${p.text ? `<p class="txt">${esc(p.text)}</p>` : ""}
+      ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
       ${pics(p.media)}
-      ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${esc(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
+      ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
       <div class="acts">
         <button data-pick="${esc(p.id)}" class="${my ? "on" : ""}" aria-expanded="${pick === p.id}">${my ? `<span class="emo">${my}</span> Reagiu` : "Reagir"}</button>
         <button data-cm="${esc(p.id)}">Comentar${total ? " · " + total : ""}</button>
@@ -48,7 +49,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         ${!full && total > cms.length ? `<button class="x more" data-all="${esc(p.id)}">Ver todos os ${total} comentários</button>` : ""}
         ${cms.map(cmRow).join("")}
         ${full && total > 3 ? `<button class="x more" data-less="${esc(p.id)}">Mostrar menos</button>` : ""}
-        <form class="cf" data-post="${esc(p.id)}"><input name="t" placeholder="Adicione um comentário…" aria-label="Comentário" maxlength="1000" autocomplete="off"><button class="pri">Enviar</button></form></div>
+        <form class="cf" data-post="${esc(p.id)}"><input name="t" data-mention placeholder="Adicione um comentário… (use @ para marcar)" aria-label="Comentário" maxlength="1000" autocomplete="off"><button class="pri">Enviar</button></form></div>
     </article>`;
   }
   function draw() {
@@ -126,7 +127,8 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
   });
   box.addEventListener("submit", async e => {
     const f = e.target.closest(".cf"); if (!f) return; e.preventDefault();
-    const text = f.t.value.trim(); if (!text) return;
+    const raw = f.t.value.trim(); if (!raw) return;
+    const { text, ids: tagged } = encodeMentions(f.t, raw);
     const pid = f.dataset.post, p = find(pid);
     f.t.value = ""; f.t.blur();
     try {
@@ -136,6 +138,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
       await b.commit();
       if (p) p.commentCount = (p.commentCount || 0) + 1;
       notify(p?.author, "comment", pid, text);
+      tagged.filter(i => i !== p?.author).forEach(i => notify(i, "mention_comment", pid, text));
       await loadComments(pid);
     } catch (err) { toast(errMsg(err)); }
   });
@@ -176,7 +179,7 @@ export async function renderFeed(el, _, alive) {
   el.innerHTML = `<div class="col">
     <form class="card" id="comp">
       <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
-      <textarea name="t" rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento…" aria-label="Nova publicação"></textarea>
+      <textarea name="t" data-mention rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento… Use @ para marcar alguém." aria-label="Nova publicação"></textarea>
       <div class="row" style="justify-content:space-between;align-items:center">
         <label class="ghost" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Fotos (até 4)<input type="file" name="f" accept="image/*" multiple hidden></label>
         <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
@@ -240,11 +243,13 @@ export async function renderFeed(el, _, alive) {
   comp.f.onchange = () => { $("#nf", el).textContent = comp.f.files.length ? `${Math.min(4, comp.f.files.length)} foto(s)` : ""; };
   comp.onsubmit = async e => {
     e.preventDefault();
-    const text = comp.t.value.trim(), files = [...comp.f.files];
+    const raw = comp.t.value.trim(), files = [...comp.f.files];
+    const { text, ids: tagged } = encodeMentions(comp.t, raw);
     if (!text && !files.length) return toast("Escreva algo ou escolha uma foto.");
     const b = comp.querySelector(".pri"); b.disabled = true; b.textContent = "Publicando…";
     try {
       const id = await createPost(text, files);
+      tagged.forEach(i => notify(i, "mention_post", id, text));
       comp.reset(); $("#nf", el).textContent = "";
       if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }
       toast("Publicado!");

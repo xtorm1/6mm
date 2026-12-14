@@ -219,3 +219,10 @@ main .ghost.on{border-color:var(--ol)}
 .apoio{flex-direction:column;gap:3px;padding:6px 10px;min-height:0;border-radius:12px}
 
 @media(max-width:520px){.apoio span{display:inline}.apoio{padding:5px 8px}}
+
+/* menções com @ */
+.mbox{background:var(--card);color:var(--ink);text-shadow:none;border:1px solid var(--line);border-radius:10px;margin-top:6px;max-height:260px;overflow:auto;box-shadow:0 6px 18px #0004}
+.mbox button{display:flex;gap:8px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;min-height:48px}
+.mbox button:last-child{border-bottom:0}
+.mbox .av{width:32px;height:32px;font-size:13px}
+a.mention{color:var(--acc)!important;font-weight:700;text-decoration:none}

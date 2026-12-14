@@ -2,13 +2,16 @@
 import { db, doc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, writeBatch } from "../fb.js";
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, getUser, forgetUser, getUsers, avatar, userLink, displayName, when } from "../ui.js";
+import { plainText } from "../mention.js";
 import { acceptFollow, declineFollow, acceptChancela, removeChancela, KINDS } from "../data.js";
 
 const TXT = {
   follow_req: () => "pediu para seguir você",
   follow_ok: () => "aceitou seu pedido. Agora vocês se seguem",
   reaction: n => `reagiu ${n.text} à sua publicação`,
-  comment: n => `comentou: “${n.text}”`,
+  comment: n => `comentou: “${plainText(n.text)}”`,
+  mention_post: () => "mencionou você numa publicação",
+  mention_comment: n => `mencionou você num comentário: “${plainText(n.text)}”`,
   share: () => "compartilhou sua publicação",
   chancela_req: n => `pediu chancela: ${KINDS[n.text] || n.text}`,
   chancela_ok: n => `aprovou sua chancela: ${KINDS[n.text] || n.text}`,
@@ -19,7 +22,7 @@ const TXT = {
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", product: "#produtos",
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", product: "#produtos",
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 
