@@ -75,8 +75,8 @@ export async function renderProfile(el, id, alive) {
       const rev = await chancelaState("filiacao", id, me);
       btns.push(rev ? `<button class="ghost ${rev === "accepted" ? "on" : ""}" data-ch="del/filiacao/${id}/${me}">${rev === "accepted" ? "✓ Filiação" : "Pedido de filiação recebido (veja Alertas)"}</button>` : await chBtn("filiacao", me, id, "Filiação"));
     }
-    if (myType === "armeiro" && t === "equipe") btns.push(await chBtn("armeiro", me, id, "Armeiro da Equipe"));
-    if (t === "lojista" || t === "armeiro") {
+    if ((myType === "armeiro" || S.me.armeiro) && t === "equipe") btns.push(await chBtn("armeiro", me, id, "Armeiro da Equipe"));
+    if (t === "lojista" || t === "armeiro" || u.armeiro) {
       const fav = (await getDoc(doc(db, "favorites", me + "_" + id)).catch(() => null))?.exists();
       btns.push(`<button class="ghost ${fav ? "on" : ""}" data-act="fav">${fav ? "★ Loja favorita" : "☆ Favoritar loja"}</button>`);
     }
@@ -119,18 +119,18 @@ export async function renderProfile(el, id, alive) {
       body += `<h3 class="sub">Equipes filiadas (${V.filiadas.length})</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
     }
-    if (t === "armeiro") body += `<h3 class="sub">Equipe vinculada</h3>${plist(V.armeiroDe)}`;
+    if (t === "armeiro" || u.armeiro) body += `<h3 class="sub">Armeiro das Equipes</h3>${plist(V.armeiroDe)}${d.armserv ? `<div class="card" style="margin-top:10px"><b>Serviços de armeiro</b><p class="txt" style="margin:4px 0 0">${esc(d.armserv)}</p></div>` : ""}`;
     // medalhas e brasões
     const auto = [postMedal(nPosts || 0), veteranMedal(u.createdAt?.toMillis?.())].join("");
     const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
     body += `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}`;
-    if (t === "lojista" || t === "armeiro") body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
+    if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
     body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
   }
 
   el.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="cover"></div>
-    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px"><div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div></div></div>${body}`;
 

@@ -78,6 +78,10 @@ function profileFields(type, u = {}, d = {}) {
   if (type === "operador") html += `
     <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
       <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
+    <fieldset><legend>Armeiro</legend><label class="inline"><input type="checkbox" name="armeiro" ${u.armeiro ? "checked" : ""}> Também sou <b>Armeiro</b></label>
+      <p class="meta" style="margin:6px 0 8px">Ganha o selo de Armeiro, pode publicar produtos e serviços e se vincular como armeiro de Equipes.</p>
+      <label>Serviços de armeiro (opcional)<textarea name="armserv" rows="2" maxlength="600" placeholder="Ex.: manutenção, upgrade de gearbox, ajuste de hop-up">${esc(d.armserv || "")}</textarea></label>
+      <label>Contato para serviços (opcional)<input name="contact" maxlength="120" value="${esc(d.contact || "")}"></label></fieldset>
     <fieldset><legend>Classes (escolha uma ou mais)</legend>${cb("classes", CLASSES, d.classes || [])}</fieldset>
     <fieldset><legend>Especialidades</legend>${cb("specs", SPECS.filter(s => s !== "Team Leader"), d.specs || [])}
       <p class="meta" style="margin-top:8px">Team Leader: peça a chancela no perfil da sua Equipe. Ela aparece aqui depois de aprovada.</p></fieldset>
@@ -108,6 +112,8 @@ async function collect(f, type, prev = {}) {
     details.specs = $$('input[name="specs"]:checked', f).map(i => i.value);
     if (!details.classes.length) throw new Error("Escolha pelo menos uma classe.");
     card.legionario = !!f.elements.legionario?.checked;
+    card.armeiro = !!f.elements.armeiro?.checked;
+    details.armserv = card.armeiro ? val("armserv") : "";
   }
   for (const k of ["bio", "mission", "board", "contact"]) if (f.elements[k]) details[k] = val(k);
   if (f.elements.ecommerce) { details.ecommerce = safeUrl(val("ecommerce")); if (val("ecommerce") && !details.ecommerce) throw new Error("O link do e-commerce precisa começar com https://"); }
