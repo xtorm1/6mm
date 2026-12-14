@@ -76,6 +76,8 @@ function profileFields(type, u = {}, d = {}) {
     <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*" ${type === "operador" && !u.photo ? "required" : ""}></label>
     <label>Cidade e estado<input name="city" maxlength="80" placeholder="Ex.: Campo Grande, MS" value="${esc(u.city || "")}"></label>`;
   if (type === "operador") html += `
+    <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
+      <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
     <fieldset><legend>Classes (escolha uma ou mais)</legend>${cb("classes", CLASSES, d.classes || [])}</fieldset>
     <fieldset><legend>Especialidades</legend>${cb("specs", SPECS.filter(s => s !== "Team Leader"), d.specs || [])}
       <p class="meta" style="margin-top:8px">Team Leader: peça a chancela no perfil da sua Equipe. Ela aparece aqui depois de aprovada.</p></fieldset>
@@ -105,6 +107,7 @@ async function collect(f, type, prev = {}) {
     details.classes = $$('input[name="classes"]:checked', f).map(i => i.value);
     details.specs = $$('input[name="specs"]:checked', f).map(i => i.value);
     if (!details.classes.length) throw new Error("Escolha pelo menos uma classe.");
+    card.legionario = !!f.elements.legionario?.checked;
   }
   for (const k of ["bio", "mission", "board", "contact"]) if (f.elements[k]) details[k] = val(k);
   if (f.elements.ecommerce) { details.ecommerce = safeUrl(val("ecommerce")); if (val("ecommerce") && !details.ecommerce) throw new Error("O link do e-commerce precisa começar com https://"); }
@@ -158,6 +161,11 @@ export async function renderEditProfile(el, arg, alive) {
     e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true;
     try {
       const { card, details } = await collect(f, type, u);
+      if (card.legionario && !u.legionario) {
+        // Legionário não pode ter vínculo (nem pedido) de membro ou Team Leader com Equipes
+        const s = await getDocs(query(collection(db, "chancelas"), where("from", "==", me)));
+        if (s.docs.some(x => ["membro", "tl"].includes(x.data().kind))) throw new Error("Para ser Legionário, saia antes das suas Equipes (e cancele pedidos de chancela) no perfil de cada uma.");
+      }
       if (own) card.notif = !!f.elements.notif.checked;
       const privChanged = card.private !== !!u.private;
       await updateDoc(doc(db, "users", me), card);

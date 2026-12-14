@@ -67,7 +67,10 @@ export async function renderProfile(el, id, alive) {
         : st === "pending" ? `<button class="ghost" data-ch="del/${kind}/${from}/${to}">${esc(label)}: pendente · cancelar</button>`
           : `<button class="ghost" data-ch="req/${kind}/${from}/${to}">Pedir chancela: ${esc(label)}</button>`;
     };
-    if (myType === "operador" && t === "equipe") { btns.push(await chBtn("membro", me, id, "Membro")); btns.push(await chBtn("tl", me, id, "Team Leader")); }
+    if (myType === "operador" && t === "equipe") {
+      if (S.me.legionario) btns.push(`<button class="ghost" disabled title="Legionário não entra em Equipes">Você é Legionário</button>`);
+      else { btns.push(await chBtn("membro", me, id, "Membro")); btns.push(await chBtn("tl", me, id, "Team Leader")); }
+    }
     if ((myType === "equipe" && t === "associacao") || (myType === "associacao" && t === "equipe")) {
       const rev = await chancelaState("filiacao", id, me);
       btns.push(rev ? `<button class="ghost ${rev === "accepted" ? "on" : ""}" data-ch="del/filiacao/${id}/${me}">${rev === "accepted" ? "✓ Filiação" : "Pedido de filiação recebido (veja Alertas)"}</button>` : await chBtn("filiacao", me, id, "Filiação"));
@@ -103,7 +106,7 @@ export async function renderProfile(el, id, alive) {
       ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
     </div>`;
     // vínculos por tipo
-    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}`;
+    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}`;
     if (t === "equipe") {
       body += `<h3 class="sub">Team Leader chancelado</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
@@ -126,7 +129,7 @@ export async function renderProfile(el, id, alive) {
   }
 
   el.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="cover"></div>
-    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px"><div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div></div></div>${body}`;
 

@@ -1,7 +1,7 @@
 // Alertas: pedidos para seguir, pedidos de chancela e notificações
 import { db, doc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, writeBatch } from "../fb.js";
 import { S, track } from "../state.js";
-import { $, esc, toast, errMsg, getUser, getUsers, avatar, userLink, displayName, when } from "../ui.js";
+import { $, esc, toast, errMsg, getUser, forgetUser, getUsers, avatar, userLink, displayName, when } from "../ui.js";
 import { acceptFollow, declineFollow, acceptChancela, removeChancela, KINDS } from "../data.js";
 
 const TXT = {
@@ -66,7 +66,11 @@ export async function renderNotifs(el, _, alive) {
     try {
       if (b.dataset.fa) { await acceptFollow(b.dataset.fa); toast("Agora vocês se seguem."); }
       if (b.dataset.fd) await declineFollow(b.dataset.fd);
-      if (b.dataset.ca) { const c = ch.find(x => x.id === b.dataset.ca); await acceptChancela(c.id, c); toast("Chancela aprovada."); }
+      if (b.dataset.ca) {
+        const c = ch.find(x => x.id === b.dataset.ca);
+        if (["membro", "tl"].includes(c.kind)) { forgetUser(c.from); const u = await getUser(c.from); if (u?.legionario) return toast(`${u.name} é Legionário e não pode entrar em Equipes.`); }
+        await acceptChancela(c.id, c); toast("Chancela aprovada.");
+      }
       if (b.dataset.cd) await removeChancela(b.dataset.cd);
     } catch (err) { toast(errMsg(err)); }
   };
