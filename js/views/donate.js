@@ -3,7 +3,7 @@ import { esc, toast, modal } from "../ui.js";
 
 const CHAVE = "+5544999122366"; // chave Pix (celular)
 const PIX = {
-  "1": "00020126520014br.gov.bcb.pix0114+55449991223660212Apoio ao 6mm52040000530398654041.005802BR59156MM REDE SOCIAL6008DOURADOS62070503***63043764",
+  "2": "00020126520014br.gov.bcb.pix0114+55449991223660212Apoio ao 6mm52040000530398654042.005802BR59156MM REDE SOCIAL6008DOURADOS62070503***6304F52D",
   "5": "00020126520014br.gov.bcb.pix0114+55449991223660212Apoio ao 6mm52040000530398654045.005802BR59156MM REDE SOCIAL6008DOURADOS62070503***63042059",
   "10": "00020126520014br.gov.bcb.pix0114+55449991223660212Apoio ao 6mm520400005303986540510.005802BR59156MM REDE SOCIAL6008DOURADOS62070503***630423FC",
   "livre": "00020126520014br.gov.bcb.pix0114+55449991223660212Apoio ao 6mm5204000053039865802BR59156MM REDE SOCIAL6008DOURADOS62070503***630454ED"
@@ -30,7 +30,7 @@ function loadQR() {
 }
 
 export function openDonate() {
-  const opts = [["1", "R$ 1"], ["5", "R$ 5"], ["10", "R$ 10"], ["livre", "Outro valor"]];
+  const opts = [["2", "R$ 2"], ["5", "R$ 5"], ["10", "R$ 10"], ["livre", "Outro valor"]];
   modal("Apoie o 6mm", `<button class="ghost" id="pixback" style="margin-bottom:10px">← Voltar</button><p>O 6mm é gratuito e feito por quem joga Airsoft. Se quiser ajudar a manter e melhorar o site, contribua com qualquer valor via Pix.</p>
     <div class="pixopts" role="group" aria-label="Escolha o valor">${opts.map(([k, l], i) => `<button class="ghost ${i === 1 ? "on" : ""}" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="pixbox"><div id="pixqr" class="pixqr" aria-label="QR Code Pix"></div>
