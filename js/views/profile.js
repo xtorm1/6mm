@@ -4,7 +4,7 @@ import {
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
-import { followState, requestFollow, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
+import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
 import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
@@ -147,7 +147,10 @@ export async function renderProfile(el, id, alive) {
     const b = e.target.closest("button"); if (!b) return;
     const a = b.dataset.act;
     try {
-      if (a === "follow") { await requestFollow(id); toast(u.private ? "Pedido enviado." : "Pedido enviado. Quando aceito, vocês passam a se seguir."); }
+      if (a === "follow") {
+        if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }
+        else { await requestFollow(id); toast("Pedido enviado. Quando aceito, vocês passam a se seguir."); }
+      }
       else if (a === "cancel") await cancelFollow(id);
       else if (a === "accept") { await acceptFollow(id); toast("Agora vocês se seguem."); }
       else if (a === "unfollow") { if (!await confirmBox("Deixar de seguir? Vocês deixam de se seguir mutuamente.", "Deixar de seguir")) return; await unfollow(id); }

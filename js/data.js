@@ -79,8 +79,26 @@ export async function requestChancela(kind, to) {
   }
 }
 export async function acceptChancela(id, c) {
-  await updateDoc(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
+  if (c.kind === "membro") {
+    // membro aprovado: Operador e Equipe passam a se seguir automaticamente
+    const b = writeBatch(db);
+    b.update(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
+    const [f1, f2] = await Promise.all([getDoc(doc(db, "follows", pair(c.from, c.to))), getDoc(doc(db, "follows", pair(c.to, c.from)))]);
+    if (!f1.exists()) b.set(doc(db, "follows", pair(c.from, c.to)), { a: c.from, b: c.to, ts: serverTimestamp() });
+    if (!f2.exists()) b.set(doc(db, "follows", pair(c.to, c.from)), { a: c.to, b: c.from, ts: serverTimestamp() });
+    await b.commit();
+  } else {
+    await updateDoc(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
+  }
   notify(c.from, "chancela_ok", c.kind);
+}
+// seguir uma Equipe de perfil público: sem pedido, já ficam seguindo um ao outro
+export async function followOpen(team) {
+  const me = S.user.uid, b = writeBatch(db);
+  b.set(doc(db, "follows", pair(me, team)), { a: me, b: team, ts: serverTimestamp() });
+  b.set(doc(db, "follows", pair(team, me)), { a: team, b: me, ts: serverTimestamp() });
+  await b.commit();
+  notify(team, "follow_ok");
 }
 export const removeChancela = id => deleteDoc(doc(db, "chancelas", id));
 export async function chancelasOf(id) {

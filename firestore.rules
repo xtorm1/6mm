@@ -63,11 +63,24 @@ service cloud.firestore {
         && id == uid() + '_' + request.resource.data.to;
       allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid());
     }
+    // membro aprovado na Equipe (a chancela fica "accepted" na mesma operação)
+    function memberLink(op, team) {
+      return existsAfter(/databases/$(database)/documents/chancelas/$('membro_' + op + '_' + team))
+        && getAfter(/databases/$(database)/documents/chancelas/$('membro_' + op + '_' + team)).data.status == 'accepted';
+    }
+    // Equipe com perfil público: seguir não precisa de pedido
+    function openTeam(t) {
+      return get(/databases/$(database)/documents/users/$(t)).data.type == 'equipe'
+        && get(/databases/$(database)/documents/users/$(t)).data.private == false;
+    }
     match /follows/{id} {
       allow read: if signed();
       allow create: if active() && id == request.resource.data.a + '_' + request.resource.data.b && (
         (uid() == request.resource.data.b && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.a + '_' + uid())))
-        || (uid() == request.resource.data.a && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.b + '_' + uid()))));
+        || (uid() == request.resource.data.a && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.b + '_' + uid())))
+        || memberLink(request.resource.data.a, request.resource.data.b) || memberLink(request.resource.data.b, request.resource.data.a)
+        || (uid() == request.resource.data.a && openTeam(request.resource.data.b))
+        || (uid() == request.resource.data.b && openTeam(request.resource.data.a)));
       allow delete: if signed() && (resource.data.a == uid() || resource.data.b == uid());
     }
 
