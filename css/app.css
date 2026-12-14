@@ -207,3 +207,9 @@ main .ghost.on{border-color:var(--ol)}
 .pixqr{display:flex;justify-content:center;min-height:120px;align-items:center}
 .pixqr svg{background:#fff;border-radius:8px;max-width:220px;height:auto}
 #pixcode{font:12px/1.4 ui-monospace,Menlo,monospace;word-break:break-all}
+
+/* cabeçalho: logo e lema à esquerda, Apoiar no canto direito */
+.brand{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:start;text-align:left;column-gap:12px}
+.brand .lock,.brand .slogan{grid-column:1}
+.apoio{position:static;grid-column:2;grid-row:1/span 2;align-self:center}
+@media(max-width:520px){.apoio{top:auto}}
