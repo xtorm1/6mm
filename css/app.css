@@ -213,3 +213,9 @@ main .ghost.on{border-color:var(--ol)}
 .brand .lock,.brand .slogan{grid-column:1}
 .apoio{position:static;grid-column:2;grid-row:1/span 2;align-self:center}
 @media(max-width:520px){.apoio{top:auto}}
+
+/* cabeçalho mais equilibrado: logo e Apoio juntos no centro; "Apoio" escrito acima do coração */
+.brand{grid-template-columns:auto auto;justify-content:center;column-gap:clamp(16px,6vw,56px)}
+.apoio{flex-direction:column;gap:3px;padding:6px 10px;min-height:0;border-radius:12px}
+
+@media(max-width:520px){.apoio span{display:inline}.apoio{padding:5px 8px}}
