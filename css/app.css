@@ -170,3 +170,23 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;z-index:30;transition:transform .25s;max-width:90vw;text-align:center}
 #toast.on{transform:translate(-50%,0)}
 .fab{position:fixed;right:calc(var(--fw) + 14px);bottom:18px;z-index:5;min-height:56px;border:0;border-radius:99px;background:var(--acc);color:#1b1e14;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;padding:0 22px;box-shadow:0 6px 18px #0005}
+
+/* ---------- fundo camuflado em toda a rede social ---------- */
+body{background:var(--camo),var(--ol);background-size:260px 260px;background-attachment:fixed}
+main{color:#f1ecdc;--mute:#ddd6c2;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+main a{color:#f1ecdc}
+/* caixas, cartões e campos mantêm o fundo próprio e o texto normal */
+.card,.empty,.kpi,.chat,.lock-note,.people .ulink,.chips button,.compose,input,select,textarea,.picker,.shared,.box{color:var(--ink);text-shadow:none}
+.card,.empty,.kpi,.chat,.lock-note,.people .ulink,.box{--mute:light-dark(#5c604d,#a4a792)}
+.card a,.empty a,.kpi a,.chat a,.lock-note a,.people .ulink,.box a{color:inherit}
+.empty{background:var(--card);border-color:transparent}
+.chips button.on{color:var(--bg)}
+main .medal figcaption{color:#f1ecdc}
+main .card .medal figcaption{color:var(--mute)}
+main .ghost{border-color:rgba(241,236,220,.55)}
+main .card .ghost{border-color:var(--line)}
+main .ghost.on{border-color:var(--ol)}
+.pri,.ghost.on,.chip,.datebox,.msg.mine{text-shadow:none}
+.chip{color:var(--ink)}
+.chip.o,.t-lojista,.t-armeiro{color:#1b1e14}
+.t-equipe,.t-associacao{color:#f1ecdc}
