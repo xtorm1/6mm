@@ -66,7 +66,7 @@ export const BRASAO_FORMAS = {
   vertical: { nome: "Escudo vertical",
     out: '<path d="M32 1L57 8v36c0 18-10 28-25 35C17 72 7 62 7 44V8z"/>',
     inn: '<path d="M32 6l20 5.5V44c0 15-8.5 23.5-20 29.5C20.5 67.5 12 59 12 44V11.5z"/>',
-    deco: '<path d="M28 10l4-2.5 4 2.5-4 2.5z" fill="#f1ecdc"/><path d="M22 59l10 7 10-7" fill="none" stroke="#ff6b1a" stroke-width="2.5"/>',
+    deco: '<path d="M28 10l4-2.5 4 2.5-4 2.5z" fill="#f1ecdc"/>',
     logo: [25, 23, 50] },
   hexagono: { nome: "Hexágono",
     out: '<path d="M32 2l28 16v44L32 78 4 62V18z"/>',
@@ -79,8 +79,9 @@ export const BRASAO_FORMAS = {
     deco: '<path d="M27 63l5 5 5-5" fill="none" stroke="#ff6b1a" stroke-width="2.5"/>',
     logo: [29, 32.5, 42] }
 };
-export function brasao(team, title, color = "#3b4321", photo = "", size = 76, shape = "classico") {
-  const c = hex(color), f = BRASAO_FORMAS[shape] || BRASAO_FORMAS.classico, [l, t, w] = f.logo;
+// Modelo adotado pelo 6mm: escudo vertical, sem faixa laranja (vale também para brasões antigos)
+export function brasao(team, title, color = "#3b4321", photo = "", size = 76) {
+  const c = hex(color), f = BRASAO_FORMAS.vertical, [l, t, w] = f.logo;
   const ini = String(team || "?").split(/\s+/).map(x => x[0]).join("").slice(0, 3).toUpperCase();
   const pos = `left:${l}%;top:${t}%;width:${w}%`;
   const center = photo
