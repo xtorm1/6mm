@@ -10,7 +10,7 @@ import { notify, report, myMutuals } from "../data.js";
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "") {
   let posts = [], users = {}, pick = null, pending = false;
-  const open = new Set(), comments = new Map(), shared = new Map();
+  const open = new Set(), comments = new Map(), shared = new Map(), previews = new Map();
   const me = () => S.user.uid;
 
   async function prepare() {
@@ -18,7 +18,15 @@ export function mountPosts(box, emptyHtml = "") {
     await Promise.all([...new Set(need)].map(async id => {
       try { const s = await getDoc(doc(db, "posts", id)); shared.set(id, s.exists() ? { id, ...s.data() } : null); } catch { shared.set(id, null); }
     }));
-    const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author)];
+    // últimos comentários de cada publicação, sempre à mostra
+    const pv = posts.filter(p => p.commentCount > 0 && !open.has(p.id) && previews.get(p.id)?.n !== p.commentCount);
+    await Promise.all(pv.map(async p => {
+      try {
+        const s = await getDocs(query(collection(db, "posts", p.id, "comments"), orderBy("ts", "desc"), limit(3)));
+        previews.set(p.id, { n: p.commentCount, list: s.docs.map(d => ({ id: d.id, ...d.data() })).reverse() });
+      } catch { previews.set(p.id, { n: p.commentCount, list: [] }); }
+    }));
+    const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author), ...[...previews.values()].flatMap(v => v.list.map(c => c.author))];
     Object.assign(users, await getUsers(ids.filter(i => !users[i])));
   }
   const pics = list => list?.length ? `<div class="pics">${list.map(m => img(m, "", "Foto da publicação")).join("")}</div>` : "";
@@ -27,7 +35,10 @@ export function mountPosts(box, emptyHtml = "") {
     const rx = p.reactions || {}, my = rx[me()], cnt = {};
     Object.values(rx).forEach(e => { if (EMO.includes(e)) cnt[e] = (cnt[e] || 0) + 1; });
     const sh = p.shareOf?.id ? shared.get(p.shareOf.id) : null;
-    const cms = comments.get(p.id) || [];
+    const full = open.has(p.id) && comments.has(p.id), total = p.commentCount || 0;
+    const cms = full ? comments.get(p.id) : (previews.get(p.id)?.list || []);
+    const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${esc(c.text)} <small class="meta">${when(c.ts)}</small>
+        ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`;
     return `<article class="card" data-id="${esc(p.id)}">
       <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
@@ -36,14 +47,16 @@ export function mountPosts(box, emptyHtml = "") {
       ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${esc(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
       <div class="acts">
         <button data-pick="${esc(p.id)}" class="${my ? "on" : ""}" aria-expanded="${pick === p.id}">${my ? `<span class="emo">${my}</span> Reagiu` : "Reagir"}</button>
-        <button data-cm="${esc(p.id)}" aria-expanded="${open.has(p.id)}">Comentar${p.commentCount ? " · " + p.commentCount : ""}</button>
+        <button data-cm="${esc(p.id)}">Comentar${total ? " · " + total : ""}</button>
         <button data-share="${esc(p.id)}">Compartilhar</button>
         <span class="rx">${EMO.filter(e => cnt[e]).map(e => `<span><span class="emo">${e}</span> ${cnt[e]}</span>`).join("")}</span>
       </div>
       ${pick === p.id ? `<div class="picker" role="group" aria-label="Escolha uma reação">${EMO.map(e => `<button data-emo="${esc(p.id)}" data-e="${e}" class="${e === my ? "on" : ""}">${e}</button>`).join("")}</div>` : ""}
-      ${open.has(p.id) ? `<div class="cms">${cms.map(c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${esc(c.text)} <small class="meta">${when(c.ts)}</small>
-        ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`).join("") || '<p class="meta">Nenhum comentário ainda.</p>'}
-        <form class="cf" data-post="${esc(p.id)}"><input name="t" placeholder="Escreva um comentário…" aria-label="Comentário" maxlength="1000" autocomplete="off"><button class="pri">Enviar</button></form></div>` : ""}
+      <div class="cms">
+        ${!full && total > cms.length ? `<button class="x more" data-all="${esc(p.id)}">Ver todos os ${total} comentários</button>` : ""}
+        ${cms.map(cmRow).join("")}
+        ${full && total > 3 ? `<button class="x more" data-less="${esc(p.id)}">Mostrar menos</button>` : ""}
+        <form class="cf" data-post="${esc(p.id)}"><input name="t" placeholder="Adicione um comentário…" aria-label="Comentário" maxlength="1000" autocomplete="off"><button class="pri">Enviar</button></form></div>
     </article>`;
   }
   function draw() {
@@ -56,7 +69,9 @@ export function mountPosts(box, emptyHtml = "") {
   const find = id => posts.find(p => p.id === id);
   async function loadComments(pid) {
     const s = await getDocs(query(collection(db, "posts", pid, "comments"), orderBy("ts"), limit(200)));
-    comments.set(pid, s.docs.map(d => ({ id: d.id, ...d.data() })));
+    const list = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    comments.set(pid, list);
+    previews.set(pid, { n: list.length, list: list.slice(-3) });
     await prepare(); draw();
   }
 
@@ -73,7 +88,9 @@ export function mountPosts(box, emptyHtml = "") {
         if (!same && !cur) notify(p.author, "reaction", p.id, d.e);
         return;
       }
-      if (d.cm) { if (open.has(d.cm)) { open.delete(d.cm); draw(); } else { open.add(d.cm); draw(); await loadComments(d.cm); box.querySelector(`form[data-post="${CSS.escape(d.cm)}"] input`)?.focus(); } return; }
+      if (d.cm) { box.querySelector(`form[data-post="${CSS.escape(d.cm)}"] input`)?.focus(); return; }
+      if (d.all) { open.add(d.all); await loadComments(d.all); return; }
+      if (d.less) { open.delete(d.less); return draw(); }
       if (d.share) return share(find(d.share));
       if (d.rep) { const [k, ref, tg] = d.rep.split("/"); return report(k, ref, tg); }
       if (d.delpost) {

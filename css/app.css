@@ -190,3 +190,8 @@ main .ghost.on{border-color:var(--ol)}
 .chip{color:var(--ink)}
 .chip.o,.t-lojista,.t-armeiro{color:#1b1e14}
 .t-equipe,.t-associacao{color:#f1ecdc}
+
+/* comentários sempre à mostra */
+.cms{margin-top:8px}
+.cms p{background:var(--bg);border-radius:10px;padding:7px 10px;margin:6px 0 0}
+.cms .more{display:block;font-weight:700;color:var(--ink);padding:0;min-height:34px;text-align:left}
