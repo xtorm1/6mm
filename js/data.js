@@ -71,6 +71,12 @@ export async function chancelaState(kind, from, to) {
 export async function requestChancela(kind, to) {
   await setDoc(doc(db, "chancelas", chId(kind, S.user.uid, to)), { kind, from: S.user.uid, to, status: "pending", ts: serverTimestamp() });
   notify(to, "chancela_req", kind);
+  if (kind === "membro") { // avisa também os Team Leaders da Equipe, que podem aprovar novos membros
+    try {
+      const s = await getDocs(query(collection(db, "chancelas"), where("to", "==", to), where("status", "==", "accepted")));
+      s.docs.map(d => d.data()).filter(c => c.kind === "tl").forEach(c => notify(c.from, "chancela_req", kind));
+    } catch { }
+  }
 }
 export async function acceptChancela(id, c) {
   await updateDoc(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });

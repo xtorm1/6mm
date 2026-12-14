@@ -35,18 +35,27 @@ export async function renderNotifs(el, _, alive) {
     <h3 class="sub">Notificações</h3><div class="card" id="nl" style="padding:0"><p class="meta" style="padding:12px">Carregando…</p></div>
     <p class="meta" style="margin-top:12px">Avisos no navegador: ative em Perfil › Editar perfil. Notificações com o app fechado (push) exigem o plano Blaze do Firebase.</p></div>`;
 
-  let fr = [], ch = [];
+  let fr = [], ch = [], tlq = {};
   const drawReqs = async () => {
-    const us = await getUsers([...fr.map(r => r.from), ...ch.map(c => c.from)]);
+    const tlch = Object.values(tlq).flat();
+    const us = await getUsers([...fr.map(r => r.from), ...ch.map(c => c.from), ...tlch.flatMap(c => [c.from, c.to])]);
+    const all = [...ch, ...tlch];
     if (!alive()) return;
-    $("#reqs", el).innerHTML = (fr.length || ch.length) ? `<h3 class="sub">Pedidos (${fr.length + ch.length})</h3>
+    $("#reqs", el).innerHTML = (fr.length || all.length) ? `<h3 class="sub">Pedidos (${fr.length + all.length})</h3>
       ${fr.map(r => `<div class="card"><div class="ch">${userLink(us[r.from])}<small>quer seguir você · ${when(r.ts)}</small></div>
         <div class="row" style="justify-content:flex-start"><button class="pri" data-fa="${esc(r.from)}">Aceitar</button><button class="ghost" data-fd="${esc(r.from)}">Recusar</button></div></div>`).join("")}
-      ${ch.map(c => `<div class="card"><div class="ch">${userLink(us[c.from])}<small>pede chancela: <b>${esc(KINDS[c.kind] || c.kind)}</b> · ${when(c.ts)}</small></div>
+      ${all.map(c => `<div class="card"><div class="ch">${userLink(us[c.from])}<small>pede chancela: <b>${esc(KINDS[c.kind] || c.kind)}</b>${c.to !== me ? ` na <b>${esc(us[c.to]?.name || "Equipe")}</b> (você é Team Leader)` : ""} · ${when(c.ts)}</small></div>
         <div class="row" style="justify-content:flex-start"><button class="pri" data-ca="${esc(c.id)}">Aprovar</button><button class="ghost" data-cd="${esc(c.id)}">Recusar</button></div></div>`).join("")}` : "";
   };
   track(onSnapshot(query(collection(db, "followRequests"), where("to", "==", me), limit(100)), s => { fr = s.docs.map(d => d.data()); drawReqs(); }, () => { }));
   track(onSnapshot(query(collection(db, "chancelas"), where("to", "==", me), where("status", "==", "pending"), limit(100)), s => { ch = s.docs.map(d => ({ id: d.id, ...d.data() })); drawReqs(); }, () => { }));
+  // Team Leader: vê e aprova os pedidos de novos membros das Equipes em que é TL chancelado
+  if (S.me.type === "operador") getDocs(query(collection(db, "chancelas"), where("from", "==", me), where("kind", "==", "tl"), where("status", "==", "accepted")))
+    .then(s => s.docs.forEach(d => {
+      const team = d.data().to;
+      track(onSnapshot(query(collection(db, "chancelas"), where("to", "==", team), where("status", "==", "pending"), limit(100)),
+        q => { tlq[team] = q.docs.map(x => ({ id: x.id, ...x.data() })).filter(c => c.kind === "membro" && c.from !== me); drawReqs(); }, () => { }));
+    })).catch(() => { });
 
   track(onSnapshot(query(collection(db, "notifications", me, "items"), orderBy("ts", "desc"), limit(80)), async s => {
     const ns = s.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -67,7 +76,7 @@ export async function renderNotifs(el, _, alive) {
       if (b.dataset.fa) { await acceptFollow(b.dataset.fa); toast("Agora vocês se seguem."); }
       if (b.dataset.fd) await declineFollow(b.dataset.fd);
       if (b.dataset.ca) {
-        const c = ch.find(x => x.id === b.dataset.ca);
+        const c = [...ch, ...Object.values(tlq).flat()].find(x => x.id === b.dataset.ca);
         if (["membro", "tl"].includes(c.kind)) { forgetUser(c.from); const u = await getUser(c.from); if (u?.legionario) return toast(`${u.name} é Legionário e não pode entrar em Equipes.`); }
         await acceptChancela(c.id, c); toast("Chancela aprovada.");
       }

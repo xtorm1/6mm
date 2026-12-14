@@ -78,14 +78,17 @@ service cloud.firestore {
         || (k == 'filiacao' && ((a == 'equipe' && b == 'associacao') || (a == 'associacao' && b == 'equipe')))
         || (k == 'armeiro' && a == 'armeiro' && b == 'equipe');
     }
+    function isTL(team) { return get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
     match /chancelas/{id} {
       allow read: if signed();
       allow create: if active() && request.resource.data.from == uid() && request.resource.data.status == 'pending'
         && id == request.resource.data.kind + '_' + uid() + '_' + request.resource.data.to
         && validPair(request.resource.data.kind, myType(), get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type);
-      allow update: if active() && resource.data.to == uid() && onlyKeys(['status', 'acceptedAt'])
-        && request.resource.data.status == 'accepted';
-      allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid() || isAdmin());
+      // aprova: a própria Equipe/Associação ou, para novos membros, o Team Leader chancelado da Equipe
+      allow update: if active() && onlyKeys(['status', 'acceptedAt']) && request.resource.data.status == 'accepted'
+        && (resource.data.to == uid() || (resource.data.kind == 'membro' && isTL(resource.data.to)));
+      allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid() || isAdmin()
+        || (resource.data.kind == 'membro' && isTL(resource.data.to)));
     }
 
     // ---------- publicações ----------
@@ -130,8 +133,9 @@ service cloud.firestore {
         (request.resource.data.kind == 'evento'
           && get(/databases/$(database)/documents/events/$(request.resource.data.event)).data.author == uid()
           && exists(/databases/$(database)/documents/events/$(request.resource.data.event)/rsvps/$(request.resource.data.to)))
+        // brasão: qualquer Equipe pode condecorar qualquer Operador, inclusive de outras equipes
         || (request.resource.data.kind == 'brasao' && myType() == 'equipe'
-          && get(/databases/$(database)/documents/chancelas/$('membro_' + request.resource.data.to + '_' + uid())).data.status == 'accepted'));
+          && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'operador'));
       allow delete: if signed() && (resource.data.by == uid() || isAdmin());
     }
 

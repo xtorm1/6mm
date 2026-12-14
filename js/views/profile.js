@@ -80,6 +80,7 @@ export async function renderProfile(el, id, alive) {
       const fav = (await getDoc(doc(db, "favorites", me + "_" + id)).catch(() => null))?.exists();
       btns.push(`<button class="ghost ${fav ? "on" : ""}" data-act="fav">${fav ? "★ Loja favorita" : "☆ Favoritar loja"}</button>`);
     }
+    if (myType === "equipe" && t === "operador") btns.push(`<button class="ghost" data-act="brasao">Outorgar brasão</button>`);
     btns.push(`<button class="x" data-act="report">Denunciar</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#editar/${esc(id)}" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil (admin)</a><button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
   }
@@ -155,6 +156,7 @@ export async function renderProfile(el, id, alive) {
         if (b.classList.contains("on")) await deleteDoc(ref); else { await setDoc(ref, { user: me, store: id, ts: serverTimestamp() }); notify(id, "fav"); }
       }
       else if (a === "report") return report("user", id, id);
+      else if (a === "brasao") return giveBrasao(id, u, S.me);
       else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) await signOut(auth); return; }
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {
