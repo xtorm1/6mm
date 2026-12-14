@@ -49,21 +49,45 @@ export function veteranMedal(created) {
   return medal("veterano", TIER[t[1]][1], t[2], TIER[t[1]][0]);
 }
 
-// Brasão interno da Equipe
-// Brasão interno da Equipe: escudo na cor escolhida, logo da Equipe em escala de cinza no centro e o título da condecoração
+// Brasão interno da Equipe: formato escolhido, cor escolhida, logo da Equipe em escala de cinza e o título da condecoração
 const hex = c => /^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : "#3b4321";
-export function brasao(team, title, color = "#3b4321", photo = "", size = 76) {
-  const c = hex(color);
-  const ini = String(team || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase();
+// cada formato: contorno externo (areia), interno (cor), enfeites e posição do logo (% da largura/altura)
+export const BRASAO_FORMAS = {
+  classico: { nome: "Escudo clássico",
+    out: '<path d="M32 2l29 9v24c0 21-14 35-29 43C17 70 3 56 3 35V11z"/>',
+    inn: '<path d="M32 7l24 7.5v20.5c0 17.5-11.5 29.5-24 36.5C19.5 64.5 8 52.5 8 35V14.5z"/>',
+    deco: '<path d="M27 11.5l5-3.5 5 3.5-5 3.5z" fill="#f1ecdc"/><path d="M14 60l18 10 18-10" fill="none" stroke="#ff6b1a" stroke-width="2.5"/>',
+    logo: [22, 21, 56] },
+  redondo: { nome: "Redondo",
+    out: '<circle cx="32" cy="40" r="31"/>',
+    inn: '<circle cx="32" cy="40" r="26"/>',
+    deco: '<circle cx="32" cy="40" r="28.5" fill="none" stroke="#f1ecdc" stroke-width="1" stroke-dasharray="2 2.5"/><path d="M28 63l4 4 4-4" fill="none" stroke="#ff6b1a" stroke-width="2.5"/><circle cx="32" cy="16.5" r="2" fill="#f1ecdc"/>',
+    logo: [23, 29, 54] },
+  vertical: { nome: "Escudo vertical",
+    out: '<path d="M32 1L57 8v36c0 18-10 28-25 35C17 72 7 62 7 44V8z"/>',
+    inn: '<path d="M32 6l20 5.5V44c0 15-8.5 23.5-20 29.5C20.5 67.5 12 59 12 44V11.5z"/>',
+    deco: '<path d="M28 10l4-2.5 4 2.5-4 2.5z" fill="#f1ecdc"/><path d="M22 59l10 7 10-7" fill="none" stroke="#ff6b1a" stroke-width="2.5"/>',
+    logo: [25, 23, 50] },
+  hexagono: { nome: "Hexágono",
+    out: '<path d="M32 2l28 16v44L32 78 4 62V18z"/>',
+    inn: '<path d="M32 8l23 13v38L32 72 9 59V21z"/>',
+    deco: '<path d="M16 62l16 8 16-8" fill="none" stroke="#ff6b1a" stroke-width="2.5"/><circle cx="32" cy="14" r="2" fill="#f1ecdc"/>',
+    logo: [22, 25, 56] },
+  losango: { nome: "Losango",
+    out: '<path d="M32 1l31 39-31 39L1 40z"/>',
+    inn: '<path d="M32 8l25.5 32L32 72 6.5 40z"/>',
+    deco: '<path d="M27 63l5 5 5-5" fill="none" stroke="#ff6b1a" stroke-width="2.5"/>',
+    logo: [29, 32.5, 42] }
+};
+export function brasao(team, title, color = "#3b4321", photo = "", size = 76, shape = "classico") {
+  const c = hex(color), f = BRASAO_FORMAS[shape] || BRASAO_FORMAS.classico, [l, t, w] = f.logo;
+  const ini = String(team || "?").split(/\s+/).map(x => x[0]).join("").slice(0, 3).toUpperCase();
+  const pos = `left:${l}%;top:${t}%;width:${w}%`;
   const center = photo
-    ? `<span class="bzlogo"><img data-media="${esc(photo)}" alt="${esc(team || "")}"></span>`
-    : `<span class="bzlogo bzini">${esc(ini)}</span>`;
+    ? `<span class="bzlogo" style="${pos}"><img data-media="${esc(photo)}" alt="${esc(team || "")}"></span>`
+    : `<span class="bzlogo bzini" style="${pos}">${esc(ini)}</span>`;
   return `<figure class="medal brasao" title="${esc(title)}${team ? " · " + esc(team) : ""}"><div class="bz" style="width:${size}px;height:${size * 80 / 64}px">
-  <svg viewBox="0 0 64 80" width="100%" height="100%" aria-hidden="true">
-  <path d="M32 2l29 9v24c0 21-14 35-29 43C17 70 3 56 3 35V11z" fill="#cdb98d"/>
-  <path d="M32 7l24 7.5v20.5c0 17.5-11.5 29.5-24 36.5C19.5 64.5 8 52.5 8 35V14.5z" fill="${c}"/>
-  <path d="M27 11.5l5-3.5 5 3.5-5 3.5z" fill="#f1ecdc"/>
-  <path d="M14 60l18 10 18-10" fill="none" stroke="#ff6b1a" stroke-width="2.5"/></svg>${center}</div>
-  <figcaption>${esc(title)}${team ? `<small>${esc(team)}</small>` : ""}</figcaption></figure>`;
+  <svg viewBox="0 0 64 80" width="100%" height="100%" aria-hidden="true"><g fill="#cdb98d">${f.out}</g><g fill="${c}">${f.inn}</g>${f.deco}</svg>${center}</div>
+  ${title !== null ? `<figcaption>${esc(title)}${team ? `<small>${esc(team)}</small>` : ""}</figcaption>` : ""}</figure>`;
 }
 export const BRASAO_CORES = ["#3b4321", "#2f3e4d", "#6b2121", "#1d1d1d", "#5a4a2a", "#2f5a3a", "#8a6d1f", "#4a2f5a", "#7a2e12", "#1f4f6b"];

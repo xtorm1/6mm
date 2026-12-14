@@ -5,7 +5,7 @@ import {
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
 import { followState, requestFollow, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
-import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES } from "../medals.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, BRASAO_FORMAS } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
 import { adminDeleteProfile } from "./admin.js";
@@ -122,7 +122,7 @@ export async function renderProfile(el, id, alive) {
     // medalhas e brasões
     const auto = [postMedal(nPosts || 0), veteranMedal(u.createdAt?.toMillis?.())].join("");
     const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
-    const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
+    const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo, 76, a.shape)).join("");
     body += `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}`;
     if (t === "lojista" || t === "armeiro") body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
     body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
@@ -174,14 +174,16 @@ function giveBrasao(to, member, team) {
   const sw = BRASAO_CORES.map((c, i) => `<label title="${c}"><input type="radio" name="c" value="${c}" ${i ? "" : "checked"}><span style="display:inline-block;width:22px;height:22px;border-radius:4px;background:${c}"></span></label>`).join("");
   modal("Outorgar brasão", `<form><p>De <b>${esc(team?.name || "")}</b> para <b>${esc(member?.name || "")}</b></p>
     <div id="bzprev" style="display:flex;justify-content:center;margin:6px 0 12px"></div>
+    <fieldset><legend>Formato</legend><div class="checks">${Object.entries(BRASAO_FORMAS).map(([k, v], i) => `<label><input type="radio" name="s" value="${k}" ${i ? "" : "checked"}>${esc(v.nome)}</label>`).join("")}</div></fieldset>
     <label>Título da condecoração<input name="t" required maxlength="60" placeholder="Ex.: Destaque Sniper Operação Vietnã IX"></label>
     <fieldset><legend>Cor do brasão</legend><div class="checks">${sw}<label>Outra: <input type="color" name="cc" value="#3b4321" style="width:44px;min-height:32px;padding:0;border:0"></label></div></fieldset>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Outorgar</button></div></form>`, (b, close) => {
     const f = b.querySelector("form");
-    let color = BRASAO_CORES[0];
-    const prev = () => { b.querySelector("#bzprev").innerHTML = brasao(team?.name, f.t.value.trim() || "Título da condecoração", color, team?.photo, 96); };
+    let color = BRASAO_CORES[0], shape = "classico";
+    const prev = () => { b.querySelector("#bzprev").innerHTML = brasao(team?.name, f.t.value.trim() || "Título da condecoração", color, team?.photo, 96, shape); };
     f.addEventListener("input", e => {
       if (e.target.name === "c") color = e.target.value;
+      if (e.target.name === "s") shape = e.target.value;
       if (e.target.name === "cc") { color = e.target.value; f.querySelectorAll('input[name="c"]').forEach(r => r.checked = false); }
       prev();
     });
@@ -190,7 +192,7 @@ function giveBrasao(to, member, team) {
       e.preventDefault();
       const title = f.t.value.trim(); if (!title) return;
       try {
-        await addDoc(collection(db, "awards"), { kind: "brasao", by: S.user.uid, to, team: team?.name || S.me.name, photo: team?.photo || "", title, color, ts: serverTimestamp() });
+        await addDoc(collection(db, "awards"), { kind: "brasao", by: S.user.uid, to, team: team?.name || S.me.name, photo: team?.photo || "", title, color, shape, ts: serverTimestamp() });
         notify(to, "award", "", "Brasão: " + title); close(); toast("Brasão outorgado.");
       } catch (err) { toast(errMsg(err)); }
     };
