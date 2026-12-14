@@ -13,6 +13,8 @@ import { renderInbox, renderChat } from "./views/messages.js";
 import { renderNotifs, notifText } from "./views/notifs.js";
 import { renderAdmin } from "./views/admin.js";
 import { renderSearch } from "./views/search.js";
+import { openDonate } from "./views/donate.js";
+$("#apoio")?.addEventListener("click", openDonate);
 
 const view = $("#view"), nav = $("#nav");
 

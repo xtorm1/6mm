@@ -195,3 +195,15 @@ main .ghost.on{border-color:var(--ol)}
 .cms{margin-top:8px}
 .cms p{background:var(--bg);border-radius:10px;padding:7px 10px;margin:6px 0 0}
 .cms .more{display:block;font-weight:700;color:var(--ink);padding:0;min-height:34px;text-align:left}
+
+/* apoio via Pix */
+.top{position:sticky}
+.brand{position:relative}
+.apoio{position:absolute;top:10px;right:0;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid rgba(241,236,220,.6);background:rgba(0,0,0,.35);color:#f1ecdc;font:700 13px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:520px){.apoio span{display:none}.apoio{padding:0 9px;top:6px}}
+.pixopts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.pixopts .ghost{padding:0 4px;font-weight:700}
+.pixbox{text-align:center}
+.pixqr{display:flex;justify-content:center;min-height:120px;align-items:center}
+.pixqr svg{background:#fff;border-radius:8px;max-width:220px;height:auto}
+#pixcode{font:12px/1.4 ui-monospace,Menlo,monospace;word-break:break-all}
