@@ -151,12 +151,24 @@ export async function renderEditProfile(el, arg, alive) {
   const d = (await getDoc(doc(db, "details", me))).data() || {};
   if (!alive()) return;
   const type = u.type;
+  // operador com pedido ou vínculo de Equipe não pode marcar Legionário
+  let teamLinks = 0;
+  if (type === "operador") {
+    const cs = await getDocs(query(collection(db, "chancelas"), where("from", "==", me))).catch(() => null);
+    teamLinks = cs ? cs.docs.filter(x => ["membro", "tl"].includes(x.data().kind)).length : 0;
+    if (!alive()) return;
+  }
   el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Editar perfil</h2><p>${own ? "" : `<span class="chip o">Admin</span> Editando <b>${esc(u.name)}</b> · `}Tipo: <b>${esc(TYPES[type])}</b></p></div></div>
     <form id="pf">${profileFields(type, u, d)}
     ${own ? `<fieldset><legend>Notificações</legend><label class="inline"><input type="checkbox" name="notif" ${u.notif !== false ? "checked" : ""}> Receber notificações no navegador</label><p class="meta">Funciona enquanto o 6mm estiver aberto (em outra aba ou minimizado).</p></fieldset>` : ""}
     <div class="row"><a class="ghost" href="#perfil/${esc(me)}" style="display:inline-grid;place-items:center;text-decoration:none">Cancelar</a><button class="pri">Salvar</button></div></form>
     ${own ? `<h3 class="sub">Conta</h3><div class="row" style="justify-content:flex-start"><button class="ghost" id="out">Sair da conta</button><button class="ghost danger" id="del">Excluir meu perfil</button></div>` : ""}</div>`;
   const f = $("#pf", el);
+  if (teamLinks && f.elements.legionario) {
+    const cb = f.elements.legionario;
+    cb.checked = false; cb.disabled = true;
+    cb.closest("fieldset").querySelector(".meta").textContent = "Indisponível: você tem vínculo ou pedido de chancela com Equipe. Para ser Legionário, saia das Equipes e cancele os pedidos no perfil de cada uma.";
+  }
   f.onsubmit = async e => {
     e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true;
     try {
