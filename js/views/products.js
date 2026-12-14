@@ -23,7 +23,7 @@ export function productCard(p, store) {
 
 export async function renderProducts(el, _, alive) {
   let all = [], favs = new Set(), filt = "todos", users = {};
-  const seller = isType("lojista", "armeiro");
+  const seller = isType("lojista", "armeiro") || S.admin;
   el.innerHTML = `<div class="sec"><div><h2>Produtos</h2><p>Lançamentos e ofertas das lojas e armeiros.</p></div>${seller ? '<button class="pri" id="np">+ Produto</button>' : ""}</div>
     <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Lojas favoritas</button></div>
     <div class="grid" id="plist"><p class="meta">Carregando…</p></div>`;

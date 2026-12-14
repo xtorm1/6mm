@@ -15,6 +15,9 @@ service cloud.firestore {
     function isNow(v) { return v == request.time; }
 
     // ---------- administração ----------
+    // O Administrador pode ler, criar, alterar e apagar qualquer coisa na rede social.
+    match /{document=**} { allow read, write: if isAdmin(); }
+
     // Para tornar alguém Administrador: crie no Console o documento admins/{UID da pessoa}.
     match /admins/{id} { allow get: if signed() && id == uid(); allow list, write: if false; }
     match /banned/{id} { allow read: if signed(); allow write: if isAdmin(); }

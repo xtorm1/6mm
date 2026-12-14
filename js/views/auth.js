@@ -139,23 +139,27 @@ export function renderOnboarding(el) {
   };
 }
 
-export async function renderEditProfile(el, _, alive) {
-  const me = S.user.uid;
+export async function renderEditProfile(el, arg, alive) {
+  const self = S.user.uid;
+  // o Administrador pode editar qualquer perfil: #editar/{uid}
+  const me = arg && arg !== self && S.admin ? arg : self, own = me === self;
+  const u = own ? S.me : await (async () => { forgetUser(me); return await getUser(me); })();
+  if (!u) { el.innerHTML = `<div class="empty"><h3>Perfil não encontrado</h3></div>`; return; }
   const d = (await getDoc(doc(db, "details", me))).data() || {};
   if (!alive()) return;
-  const type = S.me.type;
-  el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Editar perfil</h2><p>Tipo: <b>${esc(TYPES[type])}</b></p></div></div>
-    <form id="pf">${profileFields(type, S.me, d)}
-    <fieldset><legend>Notificações</legend><label class="inline"><input type="checkbox" name="notif" ${S.me.notif !== false ? "checked" : ""}> Receber notificações no navegador</label><p class="meta">Funciona enquanto o 6mm estiver aberto (em outra aba ou minimizado).</p></fieldset>
+  const type = u.type;
+  el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Editar perfil</h2><p>${own ? "" : `<span class="chip o">Admin</span> Editando <b>${esc(u.name)}</b> · `}Tipo: <b>${esc(TYPES[type])}</b></p></div></div>
+    <form id="pf">${profileFields(type, u, d)}
+    ${own ? `<fieldset><legend>Notificações</legend><label class="inline"><input type="checkbox" name="notif" ${u.notif !== false ? "checked" : ""}> Receber notificações no navegador</label><p class="meta">Funciona enquanto o 6mm estiver aberto (em outra aba ou minimizado).</p></fieldset>` : ""}
     <div class="row"><a class="ghost" href="#perfil/${esc(me)}" style="display:inline-grid;place-items:center;text-decoration:none">Cancelar</a><button class="pri">Salvar</button></div></form>
-    <h3 class="sub">Conta</h3><div class="row" style="justify-content:flex-start"><button class="ghost" id="out">Sair da conta</button><button class="ghost danger" id="del">Excluir meu perfil</button></div></div>`;
+    ${own ? `<h3 class="sub">Conta</h3><div class="row" style="justify-content:flex-start"><button class="ghost" id="out">Sair da conta</button><button class="ghost danger" id="del">Excluir meu perfil</button></div>` : ""}</div>`;
   const f = $("#pf", el);
   f.onsubmit = async e => {
     e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true;
     try {
-      const { card, details } = await collect(f, type, S.me);
-      card.notif = !!f.elements.notif.checked;
-      const privChanged = card.private !== !!S.me.private;
+      const { card, details } = await collect(f, type, u);
+      if (own) card.notif = !!f.elements.notif.checked;
+      const privChanged = card.private !== !!u.private;
       await updateDoc(doc(db, "users", me), card);
       await setDoc(doc(db, "details", me), details);
       if (privChanged) {
@@ -166,11 +170,12 @@ export async function renderEditProfile(el, _, alive) {
           await bt.commit();
         }
       }
-      if (card.notif && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
-      Object.assign(S.me, card); forgetUser(me);
+      if (own && card.notif && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
+      if (own) Object.assign(S.me, card); forgetUser(me);
       toast("Perfil salvo."); location.hash = "#perfil/" + me;
     } catch (err) { toast(errMsg(err)); b.disabled = false; }
   };
+  if (!own) return;
   $("#out", el).onclick = () => signOut(auth);
   $("#del", el).onclick = async () => {
     if (!await confirmBox("Excluir seu perfil apaga suas publicações, produtos e eventos. Não dá para desfazer.", "Excluir")) return;

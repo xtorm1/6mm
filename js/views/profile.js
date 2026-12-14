@@ -77,14 +77,14 @@ export async function renderProfile(el, id, alive) {
       btns.push(`<button class="ghost ${fav ? "on" : ""}" data-act="fav">${fav ? "★ Loja favorita" : "☆ Favoritar loja"}</button>`);
     }
     btns.push(`<button class="x" data-act="report">Denunciar</button>`);
-    if (S.admin) btns.push(`<button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
+    if (S.admin) btns.push(`<a class="ghost" href="#editar/${esc(id)}" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil (admin)</a><button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
   }
   if (!alive()) return;
 
   const plist = (ids, extra) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i])}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
   const soc = d.socials || {};
   const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
-  const isTeam = t === "equipe" && mine;
+  const isTeam = t === "equipe" && (mine || S.admin);
   const lines = s => esc(s).split("\n").filter(Boolean).join("<br>");
 
   let body = "";

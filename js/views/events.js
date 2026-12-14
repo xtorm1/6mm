@@ -9,7 +9,7 @@ import { EVENT_MEDALS } from "../medals.js";
 
 export async function renderEvents(el, _, alive) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
-  const org = isType("equipe", "associacao");
+  const org = isType("equipe", "associacao") || S.admin;
   el.innerHTML = `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações.</p></div>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
@@ -30,7 +30,7 @@ export async function renderEvents(el, _, alive) {
       ${rs.length ? `<div class="row" style="justify-content:flex-start;gap:4px">${rs.slice(0, 16).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</div>` : ""}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
-        ${mine ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
+        ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
       </div></article>`;
   };
