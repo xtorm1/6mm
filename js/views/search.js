@@ -1,0 +1,32 @@
+// Buscar: encontre operadores, equipes, associações, lojas e armeiros
+import { db, collection, query, where, orderBy, limit, getDocs } from "../fb.js";
+import { S } from "../state.js";
+import { $, esc, errMsg, userLink, TYPES } from "../ui.js";
+
+export async function renderSearch(el, _, alive) {
+  let tf = "todos", q = "", timer = 0, seq = 0;
+  el.innerHTML = `<div class="col">
+    <div class="sec"><div><h2>Buscar</h2><p>Encontre equipes, operadores, associações, lojas e armeiros.</p></div></div>
+    <input id="sq" type="search" placeholder="Digite o nome…" aria-label="Buscar pelo nome" autocomplete="off">
+    <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
+  const col = collection(db, "users");
+  async function run() {
+    const my = ++seq, box = $("#sr", el);
+    try {
+      let qq;
+      if (q) qq = query(col, where("searchName", ">=", q), where("searchName", "<=", q + ""), orderBy("searchName"), limit(60));
+      else if (tf !== "todos") qq = query(col, where("type", "==", tf), limit(60));
+      else qq = query(col, orderBy("createdAt", "desc"), limit(60));
+      const s = await getDocs(qq);
+      if (!alive() || my !== seq) return;
+      let list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.id !== S.user.uid);
+      if (tf !== "todos") list = list.filter(u => u.type === tf);
+      box.innerHTML = list.length ? list.map(u => `<div>${userLink(u)}${u.city ? `<small class="meta" style="display:block;margin:4px 0 0 52px">${esc(u.city)}</small>` : ""}</div>`).join("")
+        : `<div class="empty"><h3>Ninguém encontrado</h3><p>${q ? "Confira o nome ou digite só o começo dele." : "Ainda não há perfis desse tipo."}</p></div>`;
+    } catch (e) { if (alive() && my === seq) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
+  }
+  $("#sq", el).addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); clearTimeout(timer); timer = setTimeout(run, 300); });
+  $("#st", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; el.querySelectorAll("#st button").forEach(x => x.classList.toggle("on", x === b)); run(); };
+  run();
+}

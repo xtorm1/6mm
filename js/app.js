@@ -12,6 +12,7 @@ import { renderProducts } from "./views/products.js";
 import { renderInbox, renderChat } from "./views/messages.js";
 import { renderNotifs, notifText } from "./views/notifs.js";
 import { renderAdmin } from "./views/admin.js";
+import { renderSearch } from "./views/search.js";
 
 const view = $("#view"), nav = $("#nav");
 
@@ -21,9 +22,9 @@ new MutationObserver(() => hydrate(document)).observe(document.body, { childList
 const ROUTES = {
   feed: renderFeed, post: renderPost, produtos: renderProducts, eventos: renderEvents,
   mensagens: renderInbox, msg: renderChat, alertas: renderNotifs, perfil: renderProfile,
-  editar: renderEditProfile, admin: renderAdmin
+  editar: renderEditProfile, admin: renderAdmin, buscar: renderSearch
 };
-const TABS = [["feed", "Feed"], ["produtos", "Produtos"], ["eventos", "Eventos"], ["mensagens", "Mensagens", "dm"], ["alertas", "Alertas", "notif"], ["perfil", "Perfil"]];
+const TABS = [["feed", "Feed"], ["buscar", "Buscar"], ["produtos", "Produtos"], ["eventos", "Eventos"], ["mensagens", "Mensagens", "dm"], ["alertas", "Alertas", "notif"], ["perfil", "Perfil"]];
 
 export function drawNav() {
   if (!S.me) { nav.hidden = true; return; }
