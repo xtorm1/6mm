@@ -37,7 +37,9 @@ export function openDonate() {
       <p class="meta" id="pixtip"></p>
       <textarea id="pixcode" rows="3" readonly aria-label="Código Pix copia e cola"></textarea>
       <button class="pri" id="pixcopy" style="width:100%;margin-top:8px">Copiar código Pix</button>
-      <p class="meta" style="margin-top:12px">Chave Pix (celular): <b>${esc(CHAVE)}</b> <button class="x" id="keycopy">copiar chave</button></p></div>`, b => {
+      <p class="meta" style="margin-top:12px">Chave Pix (celular): <b>${esc(CHAVE)}</b> <button class="x" id="keycopy">copiar chave</button></p></div>
+    <button class="ghost" id="pixhome" style="width:100%;margin-top:14px">← Voltar à tela inicial</button>`, (b, close) => {
+    b.querySelector("#pixhome").onclick = () => { close(); location.hash = "#feed"; };
     const show = v => {
       const code = PIX[v];
       b.querySelector("#pixcode").value = code;
