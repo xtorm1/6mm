@@ -50,14 +50,20 @@ export function veteranMedal(created) {
 }
 
 // Brasão interno da Equipe
-export function brasao(team, title, color = "#3b4321", size = 64) {
+// Brasão interno da Equipe: escudo na cor escolhida, logo da Equipe em escala de cinza no centro e o título da condecoração
+const hex = c => /^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : "#3b4321";
+export function brasao(team, title, color = "#3b4321", photo = "", size = 76) {
+  const c = hex(color);
   const ini = String(team || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase();
-  return `<figure class="medal" title="${esc(title)}"><svg viewBox="0 0 64 76" width="${size}" height="${size * 76 / 64}" aria-hidden="true">
-  <path d="M32 2l28 9v22c0 20-13 33-28 41C17 66 4 53 4 33V11z" fill="#cdb98d"/>
-  <path d="M32 8l22 7v18c0 16-10 27-22 33-12-6-22-17-22-33V15z" fill="${esc(color)}"/>
-  <path d="M10 30h44" stroke="#ff6b1a" stroke-width="3"/>
-  <text x="32" y="50" text-anchor="middle" font-family="Saira Stencil One, Impact, sans-serif" font-size="${ini.length > 2 ? 13 : 16}" fill="#f1ecdc">${esc(ini)}</text>
-  <path d="M26 18l6-4 6 4-6 4z" fill="#f1ecdc"/></svg>
-  <figcaption>${esc(title)}</figcaption></figure>`;
+  const center = photo
+    ? `<span class="bzlogo"><img data-media="${esc(photo)}" alt="${esc(team || "")}"></span>`
+    : `<span class="bzlogo bzini">${esc(ini)}</span>`;
+  return `<figure class="medal brasao" title="${esc(title)}${team ? " · " + esc(team) : ""}"><div class="bz" style="width:${size}px;height:${size * 80 / 64}px">
+  <svg viewBox="0 0 64 80" width="100%" height="100%" aria-hidden="true">
+  <path d="M32 2l29 9v24c0 21-14 35-29 43C17 70 3 56 3 35V11z" fill="#cdb98d"/>
+  <path d="M32 7l24 7.5v20.5c0 17.5-11.5 29.5-24 36.5C19.5 64.5 8 52.5 8 35V14.5z" fill="${c}"/>
+  <path d="M27 11.5l5-3.5 5 3.5-5 3.5z" fill="#f1ecdc"/>
+  <path d="M14 60l18 10 18-10" fill="none" stroke="#ff6b1a" stroke-width="2.5"/></svg>${center}</div>
+  <figcaption>${esc(title)}${team ? `<small>${esc(team)}</small>` : ""}</figcaption></figure>`;
 }
-export const BRASAO_CORES = ["#3b4321", "#2f3e4d", "#6b2121", "#1d1d1d", "#5a4a2a", "#2f5a3a"];
+export const BRASAO_CORES = ["#3b4321", "#2f3e4d", "#6b2121", "#1d1d1d", "#5a4a2a", "#2f5a3a", "#8a6d1f", "#4a2f5a", "#7a2e12", "#1f4f6b"];
