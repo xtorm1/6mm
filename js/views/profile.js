@@ -1,6 +1,6 @@
 // Perfil: informações por tipo, seguir (mútuo), chancelas, membros x seguidores, medalhas, publicações
 import {
-  db, doc, getDoc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp
+  auth, signOut, db, doc, getDoc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
@@ -52,6 +52,7 @@ export async function renderProfile(el, id, alive) {
   const myType = S.me.type, t = u.type, btns = [];
   if (mine) {
     btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
+    btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
   } else {
     btns.push({
       none: `<button class="pri" data-act="follow">Seguir</button>`,
@@ -151,6 +152,7 @@ export async function renderProfile(el, id, alive) {
         if (b.classList.contains("on")) await deleteDoc(ref); else { await setDoc(ref, { user: me, store: id, ts: serverTimestamp() }); notify(id, "fav"); }
       }
       else if (a === "report") return report("user", id, id);
+      else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) await signOut(auth); return; }
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {
         const [op, kind, from, to] = b.dataset.ch.split("/");
