@@ -20,9 +20,9 @@ export async function renderSearch(el, _, alive) {
       else qq = query(col, orderBy("createdAt", "desc"), limit(60));
       const s = await getDocs(qq);
       if (!alive() || my !== seq) return;
-      let list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.id !== S.user.uid);
+      let list = s.docs.map(d => ({ id: d.id, ...d.data() }));
       if (tf !== "todos") list = list.filter(u => u.type === tf);
-      box.innerHTML = list.length ? list.map(u => `<div>${userLink(u)}${u.city ? `<small class="meta" style="display:block;margin:4px 0 0 52px">${esc(u.city)}</small>` : ""}</div>`).join("")
+      box.innerHTML = list.length ? list.map(u => `<div>${userLink(u)}${u.id === S.user.uid ? '<small class="chip o" style="margin:4px 0 0 52px">você</small>' : ""}${u.city ? `<small class="meta" style="display:block;margin:4px 0 0 52px">${esc(u.city)}</small>` : ""}</div>`).join("")
         : `<div class="empty"><h3>Ninguém encontrado</h3><p>${q ? "Confira o nome ou digite só o começo dele." : "Ainda não há perfis desse tipo."}</p></div>`;
     } catch (e) { if (alive() && my === seq) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
   }
