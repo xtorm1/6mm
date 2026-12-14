@@ -82,6 +82,17 @@ export const fmtFull = t => { const d = toDate(t); return d ? d.toLocaleString("
 
 // ---------- imagens (comprimidas e guardadas no Firestore, sem Storage) ----------
 const cache = new Map(), pending = new Map();
+// fotos nunca mudam: ficam guardadas no aparelho e são baixadas do banco uma vez só
+let idbP = null;
+const idb = () => idbP || (idbP = new Promise(res => {
+  try { const r = indexedDB.open("6mm", 1); r.onupgradeneeded = () => r.result.createObjectStore("media"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
+  catch { res(null); }
+}));
+async function idbGet(k) {
+  const d = await idb(); if (!d) return null;
+  return new Promise(res => { try { const q = d.transaction("media").objectStore("media").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } });
+}
+async function idbPut(k, v) { const d = await idb(); if (!d) return; try { d.transaction("media", "readwrite").objectStore("media").put(v, k); } catch { } }
 function loadImage(file) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Imagem inválida")); i.src = URL.createObjectURL(file); });
 }
@@ -106,16 +117,19 @@ export async function saveMedia(file, owner, max = 1080) {
   const data = await compress(file, max, max <= 400 ? 60000 : 330000);
   const ref = doc(collection(db, "media"));
   await setDoc(ref, { owner, data, ts: serverTimestamp() });
-  cache.set(ref.id, data);
+  cache.set(ref.id, data); idbPut(ref.id, data);
   return ref.id;
 }
 export const img = (id, cls = "", alt = "") => id ? `<img class="${cls}" data-media="${esc(id)}" alt="${esc(alt)}" loading="lazy">` : "";
 async function fill(el) {
   const id = el.dataset.media;
   if (cache.has(id)) { el.src = cache.get(id); return; }
-  if (!pending.has(id)) pending.set(id, getDoc(doc(db, "media", id)).then(s => {
-    const d = s.data()?.data;
-    if (typeof d === "string" && d.startsWith("data:image/")) { cache.set(id, d); return d; }
+  if (!pending.has(id)) pending.set(id, idbGet(id).then(local => {
+    if (typeof local === "string" && local.startsWith("data:image/")) { cache.set(id, local); return local; }
+    return getDoc(doc(db, "media", id)).then(s => {
+      const d = s.data()?.data;
+      if (typeof d === "string" && d.startsWith("data:image/")) { cache.set(id, d); idbPut(id, d); return d; }
+    });
   }).catch(() => null));
   const d = await pending.get(id);
   if (d) el.src = d; else el.classList.add("broken");
@@ -126,13 +140,22 @@ export function hydrate(root = document) {
 }
 
 // ---------- usuários (cache) ----------
-const ucache = new Map();
+const ucache = new Map(), UKEY = "6mm:u:", UTTL = 3 * 36e5; // perfis guardados por 3 horas
+const lsGet = id => { try { const v = JSON.parse(localStorage.getItem(UKEY + id)); if (v && Date.now() - v.t < UTTL) return v.d; } catch { } return null; };
+const lsSet = (id, d) => { try { localStorage.setItem(UKEY + id, JSON.stringify({ t: Date.now(), d })); } catch { } };
 export async function getUser(id) {
   if (!id) return null;
-  if (!ucache.has(id)) ucache.set(id, getDoc(doc(db, "users", id)).then(s => s.exists() ? { id, ...s.data() } : null).catch(() => null));
+  if (!ucache.has(id)) {
+    const local = lsGet(id);
+    ucache.set(id, local ? Promise.resolve(local) : getDoc(doc(db, "users", id)).then(s => {
+      const u = s.exists() ? { id, ...s.data() } : null;
+      if (u) lsSet(id, u);
+      return u;
+    }).catch(() => null));
+  }
   return ucache.get(id);
 }
-export const forgetUser = id => ucache.delete(id);
+export const forgetUser = id => { ucache.delete(id); try { localStorage.removeItem(UKEY + id); } catch { } };
 export async function getUsers(ids) {
   const list = await Promise.all([...new Set(ids.filter(Boolean))].map(getUser));
   return Object.fromEntries(list.filter(Boolean).map(u => [u.id, u]));

@@ -1,14 +1,14 @@
 // Feed geral: publicar, reagir com emojis, comentar, compartilhar
 import {
   db, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot,
-  serverTimestamp, writeBatch, deleteField, increment
+  serverTimestamp, writeBatch, deleteField, increment, startAfter
 } from "../fb.js";
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
-export function mountPosts(box, emptyHtml = "") {
+export function mountPosts(box, emptyHtml = "", onRemove = null) {
   let posts = [], users = {}, pick = null, pending = false;
   const open = new Set(), comments = new Map(), shared = new Map(), previews = new Map();
   const me = () => S.user.uid;
@@ -17,14 +17,6 @@ export function mountPosts(box, emptyHtml = "") {
     const need = posts.filter(p => p.shareOf?.id && !shared.has(p.shareOf.id)).map(p => p.shareOf.id);
     await Promise.all([...new Set(need)].map(async id => {
       try { const s = await getDoc(doc(db, "posts", id)); shared.set(id, s.exists() ? { id, ...s.data() } : null); } catch { shared.set(id, null); }
-    }));
-    // últimos comentários de cada publicação, sempre à mostra
-    const pv = posts.filter(p => p.commentCount > 0 && !open.has(p.id) && previews.get(p.id)?.n !== p.commentCount);
-    await Promise.all(pv.map(async p => {
-      try {
-        const s = await getDocs(query(collection(db, "posts", p.id, "comments"), orderBy("ts", "desc"), limit(3)));
-        previews.set(p.id, { n: p.commentCount, list: s.docs.map(d => ({ id: d.id, ...d.data() })).reverse() });
-      } catch { previews.set(p.id, { n: p.commentCount, list: [] }); }
     }));
     const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author), ...[...previews.values()].flatMap(v => v.list.map(c => c.author))];
     Object.assign(users, await getUsers(ids.filter(i => !users[i])));
@@ -64,6 +56,25 @@ export function mountPosts(box, emptyHtml = "") {
     if (a && box.contains(a) && a.matches("input,textarea")) { pending = true; return; }
     pending = false;
     box.innerHTML = posts.length ? posts.map(card).join("") : emptyHtml;
+    // últimos comentários: carregados só quando a publicação aparece na tela
+    box.querySelectorAll("article[data-id]").forEach(a => { if (needsPreview(find(a.dataset.id))) pio.observe(a); });
+  }
+  const loading = new Set();
+  const needsPreview = p => p && p.commentCount > 0 && !open.has(p.id) && previews.get(p.id)?.n !== p.commentCount && !loading.has(p.id);
+  const pio = new IntersectionObserver(es => {
+    const ps = es.filter(e => e.isIntersecting).map(e => { pio.unobserve(e.target); return find(e.target.dataset.id); }).filter(needsPreview);
+    if (ps.length) loadPreviews(ps);
+  }, { rootMargin: "300px" });
+  async function loadPreviews(ps) {
+    ps.forEach(p => loading.add(p.id));
+    await Promise.all(ps.map(async p => {
+      try {
+        const s = await getDocs(query(collection(db, "posts", p.id, "comments"), orderBy("ts", "desc"), limit(3)));
+        previews.set(p.id, { n: p.commentCount, list: s.docs.map(d => ({ id: d.id, ...d.data() })).reverse() });
+      } catch { previews.set(p.id, { n: p.commentCount, list: [] }); }
+      loading.delete(p.id);
+    }));
+    await prepare(); draw();
   }
   box.addEventListener("focusout", () => setTimeout(() => { if (pending) draw(); }, 0));
   const find = id => posts.find(p => p.id === id);
@@ -98,7 +109,7 @@ export function mountPosts(box, emptyHtml = "") {
         const p = find(d.delpost);
         await deleteDoc(doc(db, "posts", d.delpost));
         if (p?.author === me()) for (const m of p.media || []) deleteDoc(doc(db, "media", m)).catch(() => { });
-        posts = posts.filter(x => x.id !== d.delpost); draw(); toast("Publicação apagada.");
+        posts = posts.filter(x => x.id !== d.delpost); onRemove?.(d.delpost); draw(); toast("Publicação apagada.");
         return;
       }
       if (d.delcm) {
@@ -172,17 +183,44 @@ export async function renderFeed(el, _, alive) {
     </form>
     <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div id="posts"><p class="meta">Carregando publicações…</p></div></div>`;
-  const list = mountPosts($("#posts", el), `<div class="empty"><h3>Rádio em silêncio</h3><p>Nenhuma publicação por aqui ainda. Seja o primeiro!</p></div>`);
+    <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
+  // Feed em partes: 15 publicações ao vivo + "Carregar mais"
+  const PAGE = 15, live = new Map();
+  let older = [], noMore = false;
+  const list = mountPosts($("#posts", el), `<div class="empty"><h3>Rádio em silêncio</h3><p>Nenhuma publicação por aqui ainda. Seja o primeiro!</p></div>`,
+    id => { live.delete(id); older = older.filter(p => p.id !== id); priv = priv.filter(p => p.id !== id); show(); });
   const score = p => (Object.keys(p.reactions || {}).length * 2 + (p.commentCount || 0) * 3 + 1) / Math.pow(((Date.now() - (p.ts?.toMillis?.() || Date.now())) / 36e5) + 2, 0.8);
   const show = () => {
     const seen = new Set(), all = [...pub, ...priv].filter(p => !seen.has(p.id) && seen.add(p.id));
     let v = tf === "todos" ? all : all.filter(p => p.authorType === tf);
     v.sort(sort === "recentes" ? (a, b) => (b.ts?.toMillis?.() || Infinity) - (a.ts?.toMillis?.() || Infinity) : (a, b) => score(b) - score(a));
     list.set(v);
+    const mb = $("#more", el);
+    if (mb) mb.innerHTML = !noMore && live.size >= PAGE ? '<button class="ghost" id="morebtn" style="width:100%;background:var(--card);color:var(--ink);text-shadow:none">Carregar mais</button>' : "";
   };
-  track(onSnapshot(query(collection(db, "posts"), where("visibility", "==", "public"), orderBy("ts", "desc"), limit(80)),
-    s => { pub = s.docs.map(d => ({ id: d.id, ...d.data() })); if (alive()) show(); },
+  const tsOf = p => p.ts?.toMillis?.() ?? Infinity;
+  async function more(btn) {
+    const all = [...live.values(), ...older].filter(p => p._snap).sort((a, b) => tsOf(b) - tsOf(a));
+    const last = all.at(-1); if (!last) return;
+    btn.disabled = true; btn.textContent = "Carregando…";
+    try {
+      const s = await getDocs(query(collection(db, "posts"), where("visibility", "==", "public"), orderBy("ts", "desc"), startAfter(last._snap), limit(PAGE)));
+      older.push(...s.docs.map(d => ({ id: d.id, ...d.data(), _snap: d })));
+      if (s.size < PAGE) noMore = true;
+      pub = [...live.values(), ...older]; show();
+    } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Carregar mais"; }
+  }
+  track(onSnapshot(query(collection(db, "posts"), where("visibility", "==", "public"), orderBy("ts", "desc"), limit(PAGE)),
+    s => {
+      const oldest = s.size ? tsOf(s.docs[s.size - 1].data()) : Infinity;
+      s.docChanges().forEach(c => {
+        // publicação que só "saiu da janela" das 15 mais novas continua na tela; apagada de verdade, sai
+        if (c.type === "removed") { if (s.size < PAGE || tsOf(c.doc.data()) >= oldest) live.delete(c.doc.id); }
+        else live.set(c.doc.id, { id: c.doc.id, ...c.doc.data(), _snap: c.doc });
+      });
+      pub = [...live.values(), ...older];
+      if (alive()) show();
+    },
     err => { if (alive()) $("#posts", el).innerHTML = `<div class="empty"><p>${esc(errMsg(err))}</p></div>`; }));
   // publicações privadas: as minhas e as de quem eu sigo mutuamente
   (async () => {
@@ -195,6 +233,7 @@ export async function renderFeed(el, _, alive) {
       if (alive() && priv.length) show();
     } catch { }
   })();
+  $("#more", el).onclick = e => { const b = e.target.closest("#morebtn"); if (b) more(b); };
   $("#sort", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; sort = b.dataset.s; $$on("#sort", el, b); show(); };
   $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); show(); };
   const comp = $("#comp", el);
