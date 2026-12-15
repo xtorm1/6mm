@@ -180,7 +180,7 @@ service cloud.firestore {
     // "Meu equipamento": mesma privacidade dos detalhes do perfil
     match /loadouts/{id} {
       allow read: if signed() && (id == uid() || isAdmin() || mutual(id) || get(/databases/$(database)/documents/users/$(id)).data.private == false);
-      allow write: if active() && id == uid() && request.resource.data.items is list && request.resource.data.items.size() <= 12;
+      allow write: if active() && id == uid() && request.resource.data.items is list && request.resource.data.items.size() <= 20;
       allow delete: if signed() && id == uid();
     }
 

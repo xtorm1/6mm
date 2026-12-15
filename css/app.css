@@ -376,3 +376,4 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .starpick input{position:absolute;opacity:0;width:1px;height:1px}
 .starpick label{font-size:40px;color:#c9c1a6;cursor:pointer;margin:0;line-height:1}
 .starpick input:checked~label,.starpick label:hover,.starpick label:hover~label{color:#f5b301}
+.gact{display:flex;gap:6px;margin-top:6px}.gact button{padding:6px 10px;font-size:13px}

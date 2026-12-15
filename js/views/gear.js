@@ -6,59 +6,56 @@ import { notify } from "../data.js";
 
 // ---------- Meu equipamento ----------
 const CATS = { principal: "Réplica principal", secundaria: "Réplica secundária", tatico: "Equipamento tático", protecao: "Proteção", acessorio: "Acessório" };
-const MAX = 12;
+const MAX = 20;
 
 export async function mountLoadout(box, id, mine) {
   let items = [];
   try { const s = await getDoc(doc(db, "loadouts", id)); items = s.exists() ? s.data().items || [] : []; }
   catch { box.innerHTML = '<p class="meta">Equipamento visível só para quem segue este perfil.</p>'; return; }
+  const save = async next => {
+    await setDoc(doc(db, "loadouts", S.user.uid), { items: next, ts: serverTimestamp() });
+    const kept = new Set(next.map(x => x.photo));
+    dropMedia(items.map(x => x.photo).filter(p => p && !kept.has(p)));
+    items = next; draw();
+  };
   const draw = () => {
-    box.innerHTML = (items.length ? `<div class="gear">${items.map(it => `<div class="card gitem">
+    box.innerHTML = (items.length ? `<div class="gear">${items.map((it, i) => `<div class="card gitem">
         ${it.photo ? `<div class="gpic">${img(it.photo, "", it.name)}</div>` : ""}
         <span class="chip">${esc(CATS[it.cat] || "Item")}</span><b>${esc(it.name)}</b>
-        ${it.fps ? `<span class="fpsb">⚡ ${esc(it.fps)}</span>` : ""}${it.desc ? `<small>${esc(it.desc)}</small>` : ""}</div>`).join("")}</div>`
-      : `<p class="meta">${mine ? "Mostre sua réplica, seu equipamento tático e o FPS cronografado." : "Nenhum equipamento cadastrado."}</p>`)
-      + (mine ? `<button class="ghost" data-gedit style="margin-top:8px;background:var(--card);color:var(--ink);text-shadow:none">${items.length ? "Editar equipamento" : "+ Adicionar equipamento"}</button>` : "");
-    box.querySelector("[data-gedit]")?.addEventListener("click", () => editLoadout(items, v => { items = v; draw(); }));
+        ${it.fps ? `<span class="fpsb">⚡ ${esc(it.fps)}</span>` : ""}${it.desc ? `<small>${esc(it.desc)}</small>` : ""}
+        ${mine ? `<span class="gact"><button class="ghost" data-gedit="${i}">Editar</button><button class="x" data-gdel="${i}">Remover</button></span>` : ""}</div>`).join("")}</div>`
+      : `<p class="meta">${mine ? "Mostre suas réplicas, seu equipamento tático e o FPS cronografado." : "Nenhum equipamento cadastrado."}</p>`)
+      + (mine && items.length < MAX ? `<button class="pri" data-gadd style="margin-top:10px">+ Adicionar equipamento</button><small class="meta" style="display:block;margin-top:4px">${items.length} de ${MAX} itens</small>` : "");
+    box.querySelector("[data-gadd]")?.addEventListener("click", () => itemForm(null, it => save([...items, it])));
+    box.querySelectorAll("[data-gedit]").forEach(b => b.onclick = () => { const i = +b.dataset.gedit; itemForm(items[i], it => save(items.map((x, j) => j === i ? it : x))); });
+    box.querySelectorAll("[data-gdel]").forEach(b => b.onclick = async () => {
+      const i = +b.dataset.gdel;
+      if (!await confirmBox(`Remover "${items[i].name}" do seu equipamento?`, "Remover")) return;
+      try { await save(items.filter((_, j) => j !== i)); toast("Item removido."); } catch (e) { toast(errMsg(e)); }
+    });
   };
   draw();
 }
 
-function editLoadout(items, done) {
-  const row = (it = {}, i) => `<fieldset class="grow" data-i="${i}"><legend>Item ${i + 1}</legend>
+// um equipamento por vez (novo ou edição)
+function itemForm(it, done) {
+  const ed = !!it; it = it || {};
+  modal(ed ? "Editar equipamento" : "Adicionar equipamento", `<form>
     <label>Tipo<select name="cat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === it.cat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label>Nome / modelo<input name="name" maxlength="80" required value="${esc(it.name || "")}" placeholder="Ex.: M4 CQB Tokyo Marui"></label>
+    <label>Nome / modelo<input name="nm" maxlength="80" required value="${esc(it.name || "")}" placeholder="Ex.: M4 CQB Tokyo Marui"></label>
     <label>FPS cronografado (réplicas)<input name="fps" maxlength="40" value="${esc(it.fps || "")}" placeholder="Ex.: 380 FPS com 0,20 g"></label>
     <label>Detalhes (upgrades, marca, cor…)<input name="desc" maxlength="200" value="${esc(it.desc || "")}"></label>
-    ${it.photo ? `<span class="covprev" style="max-width:140px">${img(it.photo, "", "")}</span>` : ""}
-    <label>Foto${it.photo ? " (envie outra só para trocar)" : ""}<input type="file" name="photo" accept="image/*"></label>
-    <button type="button" class="x" data-rmitem>Remover este item</button></fieldset>`;
-  let list = items.map(x => ({ ...x }));
-  modal("Meu equipamento", `<form><div id="gl">${list.map(row).join("")}</div>
-    <button type="button" class="ghost" id="gadd" style="background:var(--card);color:var(--ink);text-shadow:none">+ Adicionar item</button>
-    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div></form>`, (b, close) => {
-    const gl = b.querySelector("#gl");
-    const sync = () => gl.querySelectorAll(".grow").forEach((fs, i) => { fs.dataset.i = i; fs.querySelector("legend").textContent = "Item " + (i + 1); });
-    b.querySelector("#gadd").onclick = () => {
-      if (gl.children.length >= MAX) return toast(`Até ${MAX} itens.`);
-      gl.insertAdjacentHTML("beforeend", row({}, gl.children.length)); list.push({});
-    };
-    gl.onclick = e => { const x = e.target.closest("[data-rmitem]"); if (!x) return; const fs = x.closest(".grow"); list.splice(+fs.dataset.i, 1); fs.remove(); sync(); };
+    ${it.photo ? `<span class="covprev" style="max-width:160px">${img(it.photo, "", "")}</span>` : ""}
+    <label>Foto${it.photo ? " (envie outra só para trocar)" : " (opcional)"}<input type="file" name="photo" accept="image/*"></label>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Adicionar"}</button></div></form>`, (b, close) => {
     b.querySelector("form").onsubmit = async e => {
-      e.preventDefault(); const btn = e.target.querySelector(".pri"); btn.disabled = true; btn.textContent = "Salvando…";
+      e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent; btn.disabled = true; btn.textContent = "Salvando…";
       try {
-        const out = [];
-        for (const fs of gl.querySelectorAll(".grow")) {
-          const prev = list[+fs.dataset.i] || {}, q = n => fs.querySelector(`[name="${n}"]`);
-          let photo = prev.photo || "";
-          if (q("photo").files[0]) photo = await saveMedia(q("photo").files[0], S.user.uid, 900);
-          out.push({ cat: q("cat").value, name: q("name").value.trim(), fps: q("fps").value.trim(), desc: q("desc").value.trim(), photo });
-        }
-        await setDoc(doc(db, "loadouts", S.user.uid), { items: out, ts: serverTimestamp() });
-        const kept = new Set(out.map(x => x.photo));
-        dropMedia(items.map(x => x.photo).filter(p => p && !kept.has(p)));
-        close(); toast("Equipamento salvo!"); done(out);
-      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Salvar"; }
+        let photo = it.photo || "";
+        if (f.photo.files[0]) photo = await saveMedia(f.photo.files[0], S.user.uid, 900);
+        await done({ cat: f.cat.value, name: f.nm.value.trim(), fps: f.fps.value.trim(), desc: f.desc.value.trim(), photo });
+        close(); toast(ed ? "Equipamento atualizado!" : "Equipamento adicionado!");
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };
   });
 }
