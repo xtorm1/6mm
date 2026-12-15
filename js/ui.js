@@ -79,13 +79,13 @@ export function when(t) {
   return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
 }
 // período do evento: "29 a 31 de jan. de 2027 · 08:00 às 17:00" ou um único dia
-// Data curta em uma linha: "sáb 30/01/27 às 12:00 até seg 01/02/27 às 17:00"
+// Data curta: "Início: sáb 30/01/27 às 12:00" e, se houver, "Término: …" na linha de baixo
 export function fmtRange(start, end) {
   const a = toDate(start), b = toDate(end);
   if (!a) return "";
   const p = n => String(n).padStart(2, "0");
   const f = d => `${d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(-2)} às ${p(d.getHours())}:${p(d.getMinutes())}`;
-  return !b || b <= a ? f(a) : `${f(a)} até ${f(b)}`;
+  return !b || b <= a ? `Início: ${f(a)}` : `Início: ${f(a)}\nTérmino: ${f(b)}`;
 }
 export const endMs = ev => (toDate(ev.end) || toDate(ev.start))?.getTime() ?? 0;
 export const fmtFull = t => { const d = toDate(t); return d ? d.toLocaleString("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
