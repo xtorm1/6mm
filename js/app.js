@@ -62,6 +62,13 @@ export function drawNav() {
 export async function route() {
   S.view.forEach(u => { try { u(); } catch { } }); S.view = [];
   if (!S.me) return;
+  // link curto de perfil: #@nome
+  if (location.hash.startsWith("#@")) {
+    const h = decodeURIComponent(location.hash.slice(2)).toLowerCase();
+    const d = await getDoc(doc(db, "handles", h)).catch(() => null);
+    if (d?.exists()) { history.replaceState(null, "", "#perfil/" + d.data().uid); }
+    else { history.replaceState(null, "", "#buscar"); setTimeout(() => toast(`Não achamos o perfil @${h}.`), 300); }
+  }
   const [r, ...rest] = location.hash.slice(1).split("/");
   const arg = decodeURIComponent(rest.join("/"));
   const token = ++S.rt, alive = () => S.rt === token;
@@ -115,6 +122,14 @@ function drawVerify() {
 }
 
 // convite: ?c=UID no link guarda quem convidou até a pessoa criar o perfil
+// link de perfil (#@nome ou #perfil/UID) também conta como convite do dono do perfil, se a pessoa criar conta
+try {
+  if (!localStorage.getItem("6mm:convite")) {
+    const m = location.hash.match(/^#perfil\/([A-Za-z0-9]{20,40})$/);
+    if (m) localStorage.setItem("6mm:convite", m[1]);
+    else if (location.hash.startsWith("#@")) getDoc(doc(db, "handles", decodeURIComponent(location.hash.slice(2)).toLowerCase())).then(d => { if (d.exists() && !localStorage.getItem("6mm:convite")) localStorage.setItem("6mm:convite", d.data().uid); }).catch(() => { });
+  }
+} catch { }
 try { const c = new URLSearchParams(location.search).get("c"); if (c && /^[A-Za-z0-9]{20,40}$/.test(c)) { localStorage.setItem("6mm:convite", c); history.replaceState(null, "", location.pathname + location.hash); } } catch { }
 
 export function enterApp(me) {

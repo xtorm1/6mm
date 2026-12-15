@@ -156,7 +156,7 @@ export async function renderProfile(el, id, alive) {
   const patches = t === "operador" && canSee ? [...(d.classes || []).map(c => [c, "cls"]), ...specs.map(x => [x, x === "Team Leader" ? "tl" : "spec"])] : [];
   const team = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
   el.innerHTML = `<div class="card ficha" style="padding:0;overflow:hidden"><div class="cover">${u.cover ? img(u.cover, "", "Capa de " + u.name) : ""}</div>
-    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}<p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.region ? " · " + esc(u.region) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.region ? " · " + esc(u.region) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
@@ -194,10 +194,11 @@ export async function renderProfile(el, id, alive) {
       else if (a === "evmedal") return giveEventMedal(id, u);
       else if (a === "shareprof") {
         // link direto para este perfil; quem ainda não tem conta e entra por ele conta como convite de quem compartilhou
-        const url = `${location.origin}${location.pathname}?c=${me}#perfil/${id}`;
+        const url = `${location.origin}${location.pathname}#${u.handle ? "@" + u.handle : "perfil/" + id}`;
         const text = mine ? "Meu perfil no 6mm, a rede social do Airsoft:" : `Veja o perfil de ${u.name} no 6mm, a rede social do Airsoft:`;
         if (navigator.share) { try { await navigator.share({ title: u.name + " · 6mm", text, url }); } catch { } }
         else if (navigator.clipboard) { await navigator.clipboard.writeText(url).catch(() => { }); toast("Link do perfil copiado!"); }
+        if (mine && !u.handle) setTimeout(() => toast("Dica: crie seu link curto (@nome) em Editar perfil."), 1500);
         return;
       }
       else if (a === "invite") {

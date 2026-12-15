@@ -1,5 +1,5 @@
 // Buscar: encontre operadores, equipes, associações, lojas e armeiros
-import { db, collection, query, where, orderBy, limit, getDocs } from "../fb.js";
+import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, errMsg, userLink, TYPES } from "../ui.js";
 import { UFS, UF_NOMES } from "../geo.js";
@@ -18,14 +18,21 @@ export async function renderSearch(el, _, alive) {
     const my = ++seq, box = $("#sr", el);
     try {
       let qq;
-      if (q) qq = query(col, where("searchName", ">=", q), where("searchName", "<=", q + ""), orderBy("searchName"), limit(60));
+      if (q.startsWith("@")) qq = null;
+      else if (q) qq = query(col, where("searchName", ">=", q), where("searchName", "<=", q + ""), orderBy("searchName"), limit(60));
       else if (tf === "armeiro") qq = null; // armeiros: perfis de Armeiro + Operadores que também são armeiros
       else if (tf === "equipe" && rec) qq = query(col, where("type", "==", "equipe"), where("recruiting", "==", true), ...(loc ? [where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2))] : []), limit(100));
       else if (loc && tf !== "armeiro") qq = query(col, ...(tf !== "todos" ? [where("type", "==", tf)] : []), where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2)), limit(100));
       else if (tf !== "todos") qq = query(col, where("type", "==", tf), limit(60));
       else qq = query(col, orderBy("createdAt", "desc"), limit(60));
       let docs;
-      if (qq) docs = (await getDocs(qq)).docs;
+      // busca por @nome (link curto)
+      if (q.startsWith("@")) {
+        const h = await getDoc(doc(db, "handles", q.slice(1))).catch(() => null);
+        const u = h?.exists() ? await getDoc(doc(db, "users", h.data().uid)) : null;
+        docs = u?.exists() ? [u] : [];
+      }
+      else if (qq) docs = (await getDocs(qq)).docs;
       else {
         const [a, b] = await Promise.all([getDocs(query(col, where("type", "==", "armeiro"), limit(60))), getDocs(query(col, where("armeiro", "==", true), limit(60)))]);
         docs = [...a.docs, ...b.docs];

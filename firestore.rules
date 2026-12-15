@@ -30,7 +30,13 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'evCount', 'going', 'evLast']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'evCount', 'going', 'evLast', 'handle']; }
+    // @nome: só vale se o registro em /handles apontar para a própria pessoa
+    function handleOk() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['handle'])
+        || request.resource.data.handle == ''
+        || getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == uid();
+    }
     // presença em evento conta +1/-1 na insígnia de eventos, sempre junto com a confirmação (ou retirada) de presença
     function rsvpOk() {
       let d = request.resource.data;
@@ -51,7 +57,7 @@ service cloud.firestore {
         && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt)
         && request.resource.data.keys().hasOnly(USER_KEYS().concat(['invitedBy']))
         && request.resource.data.get('evCount', 0) == 0 && request.resource.data.get('invitedBy', '') != uid();
-      allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS()) && rsvpOk()
+      allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS()) && rsvpOk() && handleOk()
         && request.resource.data.type == resource.data.type
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.termsAt == resource.data.termsAt
@@ -150,6 +156,15 @@ service cloud.firestore {
     }
 
     // ---------- eventos (só Equipes e Associações) ----------
+    // links curtos de perfil (#@nome): um nome por pessoa, sem repetição
+    match /handles/{h} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if active() && h.matches('^[a-z0-9_.]{3,20}$') && request.resource.data.uid == uid()
+        && getAfter(/databases/$(database)/documents/users/$(uid())).data.handle == h;
+      allow delete: if signed() && (resource.data.uid == uid() || isAdmin());
+    }
+
     // números da tela de entrada (atualizados pelo admin)
     match /public/{doc} { allow read: if true; }
 
