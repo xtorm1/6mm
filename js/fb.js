@@ -21,6 +21,8 @@ if (app && appCheckKey) {
     .catch(() => { });
 }
 export const auth = configured ? getAuth(app) : null;
+// e-mails automáticos do Firebase (nova senha, confirmação de e-mail) em português
+if (auth) auth.languageCode = "pt-BR";
 export const db = configured ? getFirestore(app) : null;
 
 export {
