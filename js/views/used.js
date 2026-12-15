@@ -1,0 +1,176 @@
+// Market › Usados: anúncios de equipamento usado entre pessoas (vencem em 40 dias; dá para renovar)
+import { db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp, Timestamp } from "../fb.js";
+import { S } from "../state.js";
+import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink } from "../ui.js";
+import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
+import { report } from "../data.js";
+
+const DIAS = 40;
+export const CATS = {
+  replica: "Réplica longa", pistola: "Pistola", tatico: "Equipamento tático", protecao: "Proteção",
+  vestuario: "Vestuário / camuflado", radio: "Rádio e comunicação", pecas: "Peças e upgrades", acessorios: "Acessórios"
+};
+const SIS = { AEG: "AEG", GBB: "GBB", Spring: "Spring", HPA: "HPA", Outro: "Outro" };
+const COND = { novo: "Novo", semi: "Seminovo", usado: "Usado", reparo: "Para reparo" };
+const ST = { disponivel: "Disponível", reservado: "Reservado", vendido: "Vendido" };
+const brl = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const expMs = a => a.exp?.toMillis?.() || 0;
+const daysLeft = a => Math.ceil((expMs(a) - Date.now()) / 864e5);
+const loc = a => a.uf === "EX" ? a.mun : a.mun ? `${a.mun}/${a.uf}` : a.uf || "";
+const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function mountUsed(box, alive) {
+  let all = [], mine = [], users = {};
+  const f = { cat: "", where: S.me.uf ? "u:" + S.me.uf : "", cond: "", max: "", troca: false, sis: "", q: "", sort: "rec", meus: false };
+  box.innerHTML = `<div class="ufilt">
+      <input id="uq" type="search" placeholder="Buscar: M4, Glock, colete…" aria-label="Buscar nos usados">
+      <div class="ugrid">
+        <select id="ucat" aria-label="Categoria"><option value="">Todas as categorias</option>${Object.entries(CATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+        <select id="uwhere" aria-label="Local"><option value="">Todo o Brasil</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}</optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}" ${"u:" + u === f.where ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select>
+        <select id="ucond" aria-label="Condição"><option value="">Qualquer condição</option>${Object.entries(COND).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+        <input id="umax" type="number" min="0" inputmode="numeric" placeholder="Preço até (R$)" aria-label="Preço máximo">
+        <select id="usis" aria-label="Sistema" hidden><option value="">Qualquer sistema</option>${Object.keys(SIS).map(k => `<option>${k}</option>`).join("")}</select>
+        <select id="usort" aria-label="Ordenar"><option value="rec">Mais recentes</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select>
+      </div>
+      <div class="chips" style="margin:8px 0 0"><button id="utroca">🔁 Aceita troca</button><button id="umeus">Meus anúncios</button></div>
+    </div>
+    <p class="meta uwarn">⚠️ O 6mm não intermedeia pagamentos. Combine em local público e confira o item antes de pagar. Réplicas: venda só para maiores de 18 anos e com ponteira laranja.</p>
+    <div class="grid" id="ulist"><p class="meta">Carregando…</p></div>`;
+  const $ = s => box.querySelector(s);
+
+  const draw = () => {
+    const now = Date.now(), q = norm(f.q);
+    let v = f.meus ? mine : all.filter(a => a.status !== "vendido" && expMs(a) > now);
+    if (!f.meus) {
+      if (f.cat) v = v.filter(a => a.cat === f.cat);
+      if (f.where) v = v.filter(a => f.where[0] === "r" ? a.region === f.where.slice(2) : a.uf === f.where.slice(2));
+      if (f.cond) v = v.filter(a => a.cond === f.cond);
+      if (f.max) v = v.filter(a => a.price <= Number(f.max));
+      if (f.troca) v = v.filter(a => a.trade);
+      if (f.sis && (f.cat === "replica" || f.cat === "pistola")) v = v.filter(a => a.sys === f.sis);
+      if (q) v = v.filter(a => norm(`${a.title} ${a.brand || ""} ${a.desc || ""}`).includes(q));
+    }
+    v = [...v].sort(f.sort === "low" ? (a, b) => a.price - b.price : f.sort === "high" ? (a, b) => b.price - a.price : (a, b) => (b.ts?.toMillis?.() || 0) - (a.ts?.toMillis?.() || 0));
+    $("#ulist").innerHTML = v.map(card).join("") || `<div class="empty"><h3>${f.meus ? "Você não tem anúncios" : "Nada encontrado"}</h3><p>${f.meus ? "Toque em <b>+ Anunciar</b> para vender um equipamento." : "Tente mudar os filtros ou escolher Todo o Brasil."}</p></div>`;
+  };
+  const card = a => {
+    const left = daysLeft(a), venc = left <= 0;
+    return `<button class="card ucard" data-u="${esc(a.id)}">
+      <div class="upic">${a.media?.[0] ? img(a.media[0], "", a.title) : '<span>📦</span>'}${a.status !== "disponivel" ? `<em class="ust ${a.status}">${ST[a.status]}</em>` : venc ? '<em class="ust vencido">Vencido</em>' : ""}</div>
+      <b class="price">${brl(a.price)}</b><span class="ut">${esc(a.title)}</span>
+      <small>${esc(COND[a.cond] || "")}${a.trade ? " · 🔁 troca" : ""}</small><small>📍 ${esc(loc(a))}</small>
+      ${f.meus ? `<small class="${left <= 7 ? "uexp" : ""}">${venc ? "Vencido — renove" : `Vence em ${left} dia${left === 1 ? "" : "s"}`}</small>` : ""}</button>`;
+  };
+
+  async function load() {
+    try {
+      const [s, m] = await Promise.all([
+        getDocs(query(collection(db, "used"), where("exp", ">=", Timestamp.now()), limit(400))),
+        getDocs(query(collection(db, "used"), where("author", "==", S.user.uid), limit(60)))
+      ]);
+      all = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      mine = m.docs.map(d => ({ id: d.id, ...d.data() }));
+      users = await getUsers([...new Set(all.map(a => a.author))]);
+      if (alive()) draw();
+    } catch (e) { if (alive()) $("#ulist").innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
+  }
+  const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+  on("#uq", "input", e => { f.q = e.target.value; draw(); });
+  on("#ucat", "change", e => { f.cat = e.target.value; $("#usis").hidden = !(f.cat === "replica" || f.cat === "pistola"); draw(); });
+  on("#uwhere", "change", e => { f.where = e.target.value; draw(); });
+  on("#ucond", "change", e => { f.cond = e.target.value; draw(); });
+  on("#umax", "input", e => { f.max = e.target.value; draw(); });
+  on("#usis", "change", e => { f.sis = e.target.value; draw(); });
+  on("#usort", "change", e => { f.sort = e.target.value; draw(); });
+  on("#utroca", "click", e => { f.troca = !f.troca; e.target.classList.toggle("on", f.troca); draw(); });
+  on("#umeus", "click", e => { f.meus = !f.meus; e.target.classList.toggle("on", f.meus); draw(); });
+  on("#ulist", "click", e => {
+    const b = e.target.closest("[data-u]"); if (!b) return;
+    const a = [...mine, ...all].find(x => x.id === b.dataset.u); if (a) detail(a, users[a.author], load);
+  });
+  load();
+  return { add: () => usedForm(null, load) };
+}
+
+function detail(a, seller, reload) {
+  const mineAd = a.author === S.user.uid, left = daysLeft(a);
+  const n = Math.min((a.media || []).length, 4);
+  modal(a.title, `${n ? `<div class="pics n${n}" style="margin:0 0 10px">${a.media.slice(0, 4).map(m => img(m, "", a.title)).join("")}</div>` : ""}
+    <p class="price" style="font-size:24px;margin:0">${brl(a.price)}</p>
+    <p class="meta" style="margin:2px 0 8px"><span class="chip">${esc(CATS[a.cat] || "")}</span><span class="chip">${esc(COND[a.cond] || "")}</span>${a.trade ? '<span class="chip o">🔁 Aceita troca</span>' : ""}${a.status !== "disponivel" ? `<span class="chip ust-${a.status}">${ST[a.status]}</span>` : ""}</p>
+    ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(a.fps)}` : ""}</p>` : ""}
+    ${a.desc ? `<p class="txt">${esc(a.desc)}</p>` : ""}
+    <p class="meta">📍 ${esc(loc(a))} · anunciado ${when(a.ts)}${mineAd ? ` · ${left > 0 ? `vence em ${left} dia${left === 1 ? "" : "s"}` : "vencido"}` : ""}</p>
+    ${seller ? userLink(seller) : ""}
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${mineAd ? `
+      <button class="pri" data-x="renew">↻ Renovar (+${DIAS} dias)</button>
+      ${a.status !== "disponivel" ? '<button class="ghost" data-x="disponivel">Disponível</button>' : ""}
+      ${a.status !== "reservado" ? '<button class="ghost" data-x="reservado">Reservado</button>' : ""}
+      ${a.status !== "vendido" ? '<button class="ghost" data-x="vendido">✓ Vendido</button>' : ""}
+      <button class="ghost" data-x="edit">Editar</button><button class="x" data-x="del">Apagar</button>`
+      : `${a.status !== "vendido" ? '<button class="pri" data-x="chat">💬 Tenho interesse</button>' : ""}<button class="x" data-x="rep">Denunciar</button>`}
+      ${S.admin && !mineAd ? '<button class="x" data-x="del">Apagar (admin)</button>' : ""}</div>`, (b, close) => {
+    b.onclick = async e => {
+      const x = e.target.closest("[data-x]")?.dataset.x; if (!x) return;
+      const ref = doc(db, "used", a.id);
+      try {
+        if (x === "chat") {
+          try { sessionStorage.setItem("6mm:draft:" + a.author, `Olá! Tenho interesse no seu anúncio "${a.title}" (${brl(a.price)}) no 6mm. Ainda está disponível?`); } catch { }
+          close(); location.hash = "#msg/" + a.author; return;
+        }
+        if (x === "rep") { close(); return report("used", a.id, a.author); }
+        if (x === "edit") { close(); return usedForm(a, reload); }
+        if (x === "del") { if (!await confirmBox("Apagar este anúncio?", "Apagar")) return; await deleteDoc(ref); dropMedia(a.media); toast("Anúncio apagado."); }
+        else if (x === "renew") { await updateDoc(ref, { exp: Timestamp.fromMillis(Date.now() + DIAS * 864e5), ts: serverTimestamp() }); toast(`Renovado por mais ${DIAS} dias e voltou para o topo!`); }
+        else { await updateDoc(ref, { status: x }); toast(`Marcado como ${ST[x].toLowerCase()}.`); }
+        close(); reload();
+      } catch (err) { toast(errMsg(err)); }
+    };
+  });
+}
+
+function usedForm(a, reload) {
+  const ed = !!a; a = a || {};
+  const v = k => esc(a[k] ?? "");
+  modal(ed ? "Editar anúncio" : "Anunciar equipamento usado", `<form>
+    <label>Título<input name="t" required maxlength="80" placeholder="Ex.: M4 CQB Tokyo Marui com 3 magazines" value="${v("title")}"></label>
+    <label>Categoria<select name="c" required>${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === a.cat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <div class="usys"><label>Sistema<select name="s"><option value="">—</option>${Object.keys(SIS).map(k => `<option ${k === a.sys ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label>FPS cronografado<input name="fps" maxlength="40" placeholder="Ex.: 370 FPS / 0,20 g" value="${v("fps")}"></label></div>
+    <label>Marca / modelo (opcional)<input name="b" maxlength="80" value="${v("brand")}"></label>
+    <label>Condição<select name="co">${Object.entries(COND).map(([k, l]) => `<option value="${k}" ${k === (a.cond || "usado") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label>Preço (R$)<input name="p" type="number" min="0" step="0.01" inputmode="decimal" required value="${v("price")}"></label>
+    <label class="inline"><input type="checkbox" name="tr" ${a.trade ? "checked" : ""}> Aceito troca</label>
+    <label>Descrição (estado, o que acompanha, upgrades, defeitos…)<textarea name="d" rows="4" maxlength="2000">${v("desc")}</textarea></label>
+    <label>Estado<select name="uf" required>${ufOptions(a.uf || S.me.uf || "")}</select></label>
+    <label>Cidade<span class="citw"></span></label>
+    <label>Fotos (até 4)${ed && a.media?.length ? " — envie novas só se quiser trocar todas" : ""}<input type="file" name="f" accept="image/*" multiple ${ed ? "" : "required"}></label>
+    <p class="meta">O anúncio fica no ar por ${DIAS} dias. Depois, é só tocar em <b>Renovar</b>.</p>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Publicar anúncio"}</button></div></form>`, (b, close) => {
+    const fm = b.querySelector("form"), sysBox = fm.querySelector(".usys");
+    const tog = () => { sysBox.hidden = !(fm.c.value === "replica" || fm.c.value === "pistola"); };
+    fm.c.onchange = tog; tog();
+    bindCityPicker(fm, a.mun || (a.uf ? "" : S.me.mun || ""));
+    fm.onsubmit = async e => {
+      e.preventDefault(); const btn = fm.querySelector(".pri"), label = btn.textContent;
+      const uf = fm.uf.value, mun = (fm.mun?.value || "").trim();
+      if (!uf || !mun) return toast("Escolha o estado e a cidade.");
+      const files = [...fm.f.files];
+      if (files.length > 4) return toast("No máximo 4 fotos.");
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        const media = [];
+        for (const x of files) media.push(await saveMedia(x, S.user.uid, 1280));
+        const arma = fm.c.value === "replica" || fm.c.value === "pistola";
+        const data = {
+          title: fm.t.value.trim(), cat: fm.c.value, sys: arma ? fm.s.value : "", fps: arma ? fm.fps.value.trim() : "", brand: fm.b.value.trim(),
+          cond: fm.co.value, price: Number(fm.p.value), trade: fm.tr.checked, desc: fm.d.value.trim(), uf, mun, region: regionOf(uf),
+          ...(media.length ? { media } : {})
+        };
+        if (ed) { await updateDoc(doc(db, "used", a.id), data); if (media.length) dropMedia(a.media); }
+        else await setDoc(doc(collection(db, "used")), { ...data, media, author: S.user.uid, status: "disponivel", ts: serverTimestamp(), exp: Timestamp.fromMillis(Date.now() + DIAS * 864e5) });
+        close(); toast(ed ? "Anúncio atualizado." : "Anúncio publicado!"); reload();
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
+    };
+  });
+}

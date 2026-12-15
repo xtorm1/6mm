@@ -36,7 +36,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     return `<article class="card" data-id="${esc(p.id)}">
       <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
-      ${KINDS_POST[p.kind] || p.event ? `<p class="ptags">${KINDS_POST[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KINDS_POST[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
+      ${KIND_LABEL[p.kind] || p.event ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
       ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
       ${pics(p.media)}
       ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
@@ -166,7 +166,9 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
 }
 
 // tipos de publicação (filtro no Feed)
-export const KINDS_POST = { jogo: ["🎯", "Procuro jogo"], relato: ["📝", "Relato de jogo"], venda: ["🏷️", "Vendo/Troco"] };
+export const KINDS_POST = { jogo: ["🎯", "Procuro jogo"], relato: ["📝", "Relato de jogo"] };
+// "Vendo/Troco" saiu do Feed (agora é Market › Usados); posts antigos ainda mostram a etiqueta
+const KIND_LABEL = { ...KINDS_POST, venda: ["🏷️", "Vendo/Troco"] };
 export async function createPost(text, files = [], shareOf = null, extra = {}) {
   const media = [];
   for (const f of files.slice(0, 4)) media.push(await saveMedia(f, S.user.uid));

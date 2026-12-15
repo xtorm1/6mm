@@ -197,6 +197,19 @@ service cloud.firestore {
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
     }
 
+    // Market › Usados: qualquer pessoa com conta confirmada anuncia; vale 40 dias (renovável)
+    function usedOk() {
+      let d = request.resource.data;
+      return str(d.title, 3, 80) && d.price is number && d.price >= 0 && d.media.size() <= 4
+        && d.status in ['disponivel', 'reservado', 'vendido'] && d.exp is timestamp && d.exp <= request.time + duration.value(41, 'd');
+    }
+    match /used/{id} {
+      allow read: if signed();
+      allow create: if active() && verified() && request.resource.data.author == uid() && usedOk();
+      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid() && usedOk();
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+    }
+
     match /awards/{id} {
       allow read: if signed();
       allow create: if active() && request.resource.data.by == uid() && (

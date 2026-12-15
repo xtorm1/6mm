@@ -30,6 +30,8 @@ export async function renderChat(el, other, alive) {
     <div class="ch">${avatar(u)}<a href="#perfil/${esc(other)}"><b>${esc(displayName(u))}</b></a></div>
     <div class="chat" id="chat" aria-live="polite"><p class="meta">Carregando…</p></div>
     <form class="cf" id="mf"><input name="t" placeholder="Mensagem…" aria-label="Mensagem" maxlength="2000" autocomplete="off" required><button class="pri">Enviar</button></form></div>`;
+  // rascunho vindo de "Tenho interesse" (anúncio de usado)
+  try { const dr = sessionStorage.getItem("6mm:draft:" + other); if (dr) { el.querySelector("#mf").t.value = dr; sessionStorage.removeItem("6mm:draft:" + other); } } catch { }
   try { await setDoc(cref, { members: [me, other].sort() }, { merge: true }); }
   catch (err) { $("#chat", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; return; }
   const seen = () => updateDoc(cref, { ["seen." + me]: serverTimestamp() }).catch(() => { });

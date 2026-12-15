@@ -24,17 +24,18 @@ export function productCard(p, store) {
 
 // Market: duas seções, Lojistas e Armeiros (Operador que também é armeiro conta como Armeiro)
 const sideOf = u => u?.type === "armeiro" || (u?.type === "operador" && u?.armeiro) ? "armeiro" : "loja";
-const SIDES = { loja: ["Lojistas", "Lojas", "Ofertas e lançamentos das lojas."], armeiro: ["Armeiros", "Armeiros", "Serviços, upgrades e peças dos armeiros."] };
+const SIDES = { loja: ["Lojistas", "Lojas", "Ofertas e lançamentos das lojas."], armeiro: ["Armeiros", "Armeiros", "Serviços, upgrades e peças dos armeiros."], used: ["Usados", "Usados", "Equipamento usado à venda entre operadores."] };
 
 export async function renderProducts(el, arg, alive) {
-  let all = [], favs = new Set(), filt = "todos", users = {}, side = arg === "armeiros" ? "armeiro" : "loja";
+  let all = [], favs = new Set(), filt = "todos", users = {}, side = arg === "armeiros" ? "armeiro" : arg === "usados" ? "used" : "loja";
   const sellers = {};
   const seller = isType("lojista", "armeiro") || !!S.me.armeiro || S.admin;
   el.innerHTML = `<div class="sec"><div><h2>Market</h2><p id="mdesc"></p></div></div>
-    <div class="mbar"><div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div>${seller ? '<button class="pri" id="np">+ Anunciar</button>' : ""}</div>
+    <div class="mbar"><div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div><button class="pri" id="np">+ Anunciar</button></div>
     <div id="mpeople" class="mpeople"></div>
     <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Favoritos</button></div>
-    <div class="grid" id="plist"><p class="meta">Carregando…</p></div>`;
+    <div class="grid" id="plist"><p class="meta">Carregando…</p></div><div id="uwrap" hidden></div>`;
+  let usedCtl = null;
   // lojas ou armeiros cadastrados (faixa de perfis no topo de cada seção)
   async function people() {
     const box = $("#mpeople", el);
@@ -52,6 +53,12 @@ export async function renderProducts(el, arg, alive) {
   const draw = () => {
     $("#mdesc", el).textContent = SIDES[side][2];
     el.querySelectorAll("#mside button").forEach(b => b.setAttribute("aria-selected", b.dataset.side === side));
+    // Usados: lista e filtros próprios (todo mundo pode anunciar)
+    const u = side === "used";
+    ["#mpeople", "#pf", "#plist"].forEach(x => $(x, el).hidden = u);
+    $("#uwrap", el).hidden = !u;
+    $("#np", el).hidden = !u && !seller;
+    if (u) { if (!usedCtl) import("./used.js").then(m => { usedCtl = m.mountUsed($("#uwrap", el), alive); }); return; }
     const uf = S.me.uf, near = p => uf && users[p.author]?.uf === uf ? 0 : 1;
     let v = all.filter(p => sideOf(users[p.author]) === side).sort((a, b) => near(a) - near(b)); // do seu estado primeiro (mantém a ordem por data)
     if (filt === "fav") v = v.filter(p => favs.has(p.author));
@@ -64,10 +71,10 @@ export async function renderProducts(el, arg, alive) {
     Object.assign(users, await getUsers(all.map(p => p.author)));
     if (alive()) draw();
   }, err => { if (alive()) $("#plist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
-  $("#mside", el).onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.side === side) return; side = b.dataset.side; history.replaceState(null, "", side === "armeiro" ? "#market/armeiros" : "#market"); draw(); people().catch(() => { }); };
+  $("#mside", el).onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.side === side) return; side = b.dataset.side; history.replaceState(null, "", side === "armeiro" ? "#market/armeiros" : side === "used" ? "#market/usados" : "#market"); draw(); if (side !== "used") people().catch(() => { }); };
   $("#pf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; filt = b.dataset.f; el.querySelectorAll("#pf button").forEach(x => x.classList.toggle("on", x === b)); draw(); };
-  draw(); people().catch(() => { });
-  $("#np", el)?.addEventListener("click", newProduct);
+  draw(); if (side !== "used") people().catch(() => { });
+  $("#np", el)?.addEventListener("click", () => side === "used" ? (usedCtl ? usedCtl.add() : toast("Carregando…")) : newProduct());
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {
