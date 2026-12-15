@@ -3,9 +3,9 @@ import {
   auth, signOut, db, doc, getDoc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
 import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers } from "../data.js";
-import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS } from "../medals.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, PATCH_ICON } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
 const adminDeleteProfile = id => import("./admin.js").then(m => m.adminDeleteProfile(id));
@@ -20,12 +20,13 @@ export async function renderProfile(el, id, alive) {
   const full = mine || S.admin || fstate === "mutual";
   const canSee = full || !u.private;
   const pq = full ? query(collection(db, "posts"), where("author", "==", id)) : query(collection(db, "posts"), where("author", "==", id), where("visibility", "==", "public"));
-  const [d, chs, nFollow, nPosts, awards] = await Promise.all([
+  const [d, chs, nFollow, nPosts, awards, nRec] = await Promise.all([
     canSee ? getDoc(doc(db, "details", id)).then(s => s.data() || {}).catch(() => ({})) : {},
     chancelasOf(id).catch(() => []),
     countOf(query(collection(db, "follows"), where("b", "==", id))),
     countOf(pq),
-    getDocs(query(collection(db, "awards"), where("to", "==", id), limit(100))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => [])
+    getDocs(query(collection(db, "awards"), where("to", "==", id), limit(100))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => []),
+    countOf(query(collection(db, "users"), where("invitedBy", "==", id))).catch(() => 0)
   ]);
   if (!alive()) return;
 
@@ -53,6 +54,7 @@ export async function renderProfile(el, id, alive) {
   if (mine) {
     btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
     btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
+    btns.push(`<button class="ghost" data-act="invite">📣 Convidar amigos</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#admin" style="display:inline-grid;place-items:center;text-decoration:none">Painel do Admin</a>`);
     if (!matchMedia("(display-mode: standalone)").matches && (globalThis.__installEvt || /iphone|ipad/i.test(navigator.userAgent))) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
   } else {
@@ -85,6 +87,7 @@ export async function renderProfile(el, id, alive) {
     if (myType === "equipe" && t === "operador") btns.push(`<button class="ghost" data-act="brasao">Outorgar brasão</button>`);
     if ((myType === "equipe" || myType === "associacao" || S.admin) && t === "operador") btns.push(`<button class="ghost" data-act="evmedal">Medalha de evento</button>`);
     btns.push(`<button class="x" data-act="report">Denunciar</button>`);
+    if (S.admin) btns.push(`<button class="ghost" data-act="verify">${u.verified ? "Remover selo de verificado" : "✓ Dar selo de verificado"}</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#editar/${esc(id)}" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil (admin)</a><button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
   }
   if (!alive()) return;
@@ -97,6 +100,20 @@ export async function renderProfile(el, id, alive) {
     try { if (await syncTLMembers(id, V.tls, V.membros)) return renderProfile(el, id, alive); } catch { }
   }
   const lines = s => esc(s).split("\n").filter(Boolean).join("<br>");
+  // "Complete seu perfil": lista curta por tipo; tudo feito = insígnia Perfil completo
+  const todo = [
+    ["Foto de perfil", !!u.photo],
+    ["Capa do perfil", !!u.cover],
+    ...(t === "operador" ? [["Equipe ou Legionário", u.legionario || V.equipes.length > 0], ["Classe", (d.classes || []).length > 0], ["Codinome", !!u.callsign]]
+      : [["Cidade", !!u.uf], ["Texto \"Sobre\"", !!d.bio]]),
+    ["Primeira publicação", (nPosts || 0) > 0]
+  ];
+  const done = canSee && todo.every(x => x[1]);
+  const pct = Math.round(todo.filter(x => x[1]).length / todo.length * 100);
+  const progress = mine && !done ? `<div class="card progress"><div class="row" style="justify-content:space-between;margin:0"><b>Complete seu perfil</b><b>${pct}%</b></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <ul>${todo.map(([l, ok]) => `<li class="${ok ? "ok" : ""}">${ok ? "✓" : "○"} ${esc(l)}</li>`).join("")}</ul>
+    <p class="meta" style="margin:6px 0 0">Ao completar, você ganha a insígnia <b>Perfil completo</b>. <a href="#editar">Editar perfil</a></p></div>` : "";
 
   let body = "";
   if (!canSee) {
@@ -104,8 +121,7 @@ export async function renderProfile(el, id, alive) {
   } else {
     body += `<div class="card">
       ${d.bio ? `<p class="txt">${esc(d.bio)}</p>` : ""}
-      ${t === "operador" ? `<p><b>Classes:</b> ${(d.classes || []).map(c => `<span class="chip">${esc(c)}</span>`).join("") || "—"}</p>
-        <p><b>Especialidades:</b> ${specs.map(s => `<span class="chip ${s === "Team Leader" ? "o" : ""}">${esc(s)}</span>`).join("") || "—"}</p>` : ""}
+      ${t === "equipe" && u.recruiting ? `<div class="recbox"><b>📣 Recrutando novos operadores</b>${d.recruitMsg ? `<span>${esc(d.recruitMsg)}</span>` : ""}${S.me.type === "operador" && !mine ? "<small>Use o botão <b>Pedir chancela: Membro</b> acima.</small>" : ""}</div>` : ""}
       ${d.mission ? `<p><b>Missão:</b> ${esc(d.mission)}</p>` : ""}
       ${d.board ? `<p><b>Quadro diretivo</b><br>${lines(d.board)}</p>` : ""}
       ${d.contact ? `<p><b>Contato:</b> ${esc(d.contact)}</p>` : ""}
@@ -127,18 +143,24 @@ export async function renderProfile(el, id, alive) {
     }
     if (t === "armeiro" || u.armeiro) body += `<h3 class="sub">Armeiro das Equipes</h3>${plist(V.armeiroDe)}${d.armserv ? `<div class="card" style="margin-top:10px"><b>Serviços de armeiro</b><p class="txt" style="margin:4px 0 0">${esc(d.armserv)}</p></div>` : ""}`;
     // medalhas e brasões
-    const auto = [postMedal(nPosts || 0), veteranMedal(u.createdAt?.toMillis?.())].join("");
+    const auto = [postMedal(nPosts || 0), eventsMedal(u.evCount || 0), recruiterMedal(nRec || 0), done ? completeMedal() : "", veteranMedal(u.createdAt?.toMillis?.())].join("");
     const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
-    body += `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}`;
+    body = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}` + body;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
     body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
   }
 
-  el.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="cover"></div>
-    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.region ? " · " + esc(u.region) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
-    <div style="padding:0 14px 14px"><div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}</div>
-    <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${body}`;
+  const pk = x => ({ "Médico": "medico", "Engenheiro": "engenheiro", "Comunicante": "comunicante", "Navegador": "navegador", "Inteligência": "inteligencia", "Team Leader": "tl" }[x] || String(x).toLowerCase());
+  const patches = t === "operador" && canSee ? [...(d.classes || []).map(c => [c, "cls"]), ...specs.map(x => [x, x === "Team Leader" ? "tl" : "spec"])] : [];
+  const team = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
+  el.innerHTML = `<div class="card ficha" style="padding:0;overflow:hidden"><div class="cover">${u.cover ? img(u.cover, "", "Capa de " + u.name) : ""}</div>
+    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}<p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.region ? " · " + esc(u.region) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div style="padding:0 14px 14px">
+    ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
+    ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
+    <div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
+    <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   if (canSee) {
     const list = mountPosts($("#uposts", el), '<p class="meta">Nenhuma publicação.</p>');
@@ -167,6 +189,14 @@ export async function renderProfile(el, id, alive) {
       else if (a === "report") return report("user", id, id);
       else if (a === "brasao") return giveBrasao(id, u, S.me);
       else if (a === "evmedal") return giveEventMedal(id, u);
+      else if (a === "invite") {
+        const url = `${location.origin}${location.pathname}?c=${me}`;
+        const text = "Vem pro 6mm, a rede social do Airsoft! Equipes, jogos, medalhas e o Market num só lugar:";
+        if (navigator.share) { try { await navigator.share({ title: "6mm", text, url }); } catch { } }
+        else open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
+        return;
+      }
+      else if (a === "verify") { await setDoc(doc(db, "users", id), { verified: !u.verified }, { merge: true }); forgetUser(id); toast(u.verified ? "Selo removido." : "Perfil verificado!"); }
       else if (a === "install") {
         const ev = globalThis.__installEvt;
         if (ev) { ev.prompt(); await ev.userChoice.catch(() => { }); globalThis.__installEvt = null; b.remove(); }

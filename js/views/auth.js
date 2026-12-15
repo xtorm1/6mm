@@ -2,11 +2,12 @@
 import {
   auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, FacebookAuthProvider,
   signInWithPopup, signInWithRedirect, signOut, sendPasswordResetEmail, sendEmailVerification,
-  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch
+  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch, orderBy, limit, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl } from "../ui.js";
+import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
 import { enterApp } from "../app.js";
+import { notify } from "../data.js";
 import { ufOptions, regionOf, bindCityPicker } from "../geo.js";
 
 const AUTH_ERR = {
@@ -23,17 +24,47 @@ const AUTH_ERR = {
 };
 const aerr = e => AUTH_ERR[e?.code] || errMsg(e);
 
+const PERKS = [
+  ['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', "Encontre jogos perto de você", "Calendário por estado e confirmação de presença"],
+  ['<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>', "Ganhe medalhas e brasões", "Destaques em eventos e honrarias das equipes"],
+  ['<path d="M4 9l1.5-5h13L20 9M4 9h16M5 11v9h14v-9"/>', "Ache lojas e armeiros", "Ofertas, serviços e upgrades no Market"]
+];
+// Tela de entrada: mostra o que tem dentro antes de pedir login (números e próximos jogos são públicos)
+async function heroData(el) {
+  try {
+    const h = await getDoc(doc(db, "public", "home"));
+    if (h.exists() && el.isConnected) {
+      const d = h.data(), n = v => Number(v || 0).toLocaleString("pt-BR");
+      $("#hstats", el).innerHTML = `<div><b>${n(d.ops)}</b><small>operadores</small></div><div><b>${n(d.equipes)}</b><small>equipes</small></div><div><b>${n(d.eventosMes)}</b><small>eventos no mês</small></div>`;
+      $("#hstats", el).hidden = false;
+    }
+  } catch { }
+  try {
+    const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.now()), orderBy("start"), limit(3)));
+    if (s.empty || !el.isConnected) return;
+    $("#hevs", el).innerHTML = `<h3>Próximos jogos</h3>` + s.docs.map(d => { const e = d.data(); return `<div><b>${esc(e.name)}</b><small>${esc(fmtRange(e.start))}${e.city ? " · " + esc(e.city) + (e.uf && e.uf !== "EX" && !e.city.includes("/") ? "/" + esc(e.uf) : "") : ""}</small></div>`; }).join("");
+    $("#hevs", el).hidden = false;
+  } catch { }
+}
+
 export function renderLogin(el) {
-  let mode = "in";
+  let mode = localStorage.getItem("6mm:volta") ? "in" : "up";
   const draw = () => {
-    el.innerHTML = `<div class="login card">
+    el.innerHTML = `<section class="hero">
+      <h1>Sua equipe, seus jogos, <em>suas conquistas.</em></h1>
+      <p>A rede social de quem joga Airsoft: operadores, equipes, associações, lojistas e armeiros num lugar só.</p>
+      <div class="hstats" id="hstats" hidden></div>
+      <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
+      <div class="hevs" id="hevs" hidden></div>
+    </section>
+    <div class="login card" id="lcard">
       <h2 style="font:700 28px 'Barlow Condensed',sans-serif;text-transform:uppercase">${mode === "in" ? "Entrar" : "Criar conta"}</h2>
       <p class="meta">Operadores, equipes, associações, lojistas e armeiros num só lugar.</p>
       <form id="ef">
         <label>E-mail<input name="e" type="email" autocomplete="email" required></label>
         <label>Senha<input name="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
         ${mode === "up" ? `<label class="terms"><input type="checkbox" name="t" required><span>${esc(TERMS)}</span></label>` : ""}
-        <button class="pri">${mode === "in" ? "Entrar" : "Criar conta"}</button>
+        <button class="pri cta">${mode === "in" ? "Entrar" : "Criar conta grátis"}</button>
       </form>
       ${mode === "in" ? '<button class="x" id="forgot">Esqueci minha senha</button>' : ""}
       <p class="or">ou</p>
@@ -41,7 +72,8 @@ export function renderLogin(el) {
       <button class="ghost gbtn" id="fbk"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Continuar com Facebook</button>
       <p class="meta" style="text-align:center;margin-top:14px">${mode === "in" ? 'Ainda não tem conta? <button class="x" id="sw">Criar conta</button>' : 'Já tem conta? <button class="x" id="sw">Entrar</button>'}</p>
     </div>`;
-    $("#sw", el).onclick = () => { mode = mode === "in" ? "up" : "in"; draw(); };
+    $("#sw", el).onclick = () => { mode = mode === "in" ? "up" : "in"; draw(); $("#lcard", el).scrollIntoView({ block: "start" }); };
+    heroData(el);
     $("#ef", el).onsubmit = async e => {
       e.preventDefault(); const f = e.target, b = f.querySelector(".pri"); b.disabled = true;
       try {
@@ -81,8 +113,11 @@ function profileFields(type, u = {}, d = {}) {
       <label>Estado<select name="uf" ${LOC_REQ.includes(type) ? "required" : ""}>${ufOptions(u.uf || "")}</select></label>
       <label>Cidade<span class="citw"></span></label>
       ${u.city && !u.uf ? `<p class="meta" style="margin:4px 0 0">Antes estava: <b>${esc(u.city)}</b></p>` : ""}
-      <p class="meta" style="margin:4px 0 0">Fora do Brasil: escolha <b>Fora do Brasil</b> no fim da lista de estados.</p></fieldset>`;
+      <p class="meta" style="margin:4px 0 0">Fora do Brasil: escolha <b>Fora do Brasil</b> no fim da lista de estados.</p></fieldset>
+    <label>Capa do perfil (opcional: uma foto larga, de jogo, da equipe ou da loja)${u.cover ? `<span class="covprev">${img(u.cover, "", "Capa atual")}</span>` : ""}<input type="file" name="cover" accept="image/*"></label>
+    ${u.cover ? '<label class="inline"><input type="checkbox" name="nocover"> Remover a capa</label>' : ""}`;
   if (type === "operador") html += `
+    <label>Codinome / callsign (opcional)<input name="callsign" maxlength="30" placeholder="Ex.: Urutau 1, Ghost, Bravo" value="${esc(u.callsign || "")}"></label>
     <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
       <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
     <fieldset><legend>Armeiro</legend><label class="inline"><input type="checkbox" name="armeiro" ${u.armeiro ? "checked" : ""}> Também sou <b>Armeiro</b></label>
@@ -93,7 +128,9 @@ function profileFields(type, u = {}, d = {}) {
     <fieldset><legend>Especialidades</legend>${cb("specs", SPECS.filter(s => s !== "Team Leader"), d.specs || [])}
       <p class="meta" style="margin-top:8px">Team Leader: peça a chancela no perfil da sua Equipe. Ela aparece aqui depois de aprovada.</p></fieldset>
     <label>Sobre você<textarea name="bio" rows="3" maxlength="600">${esc(d.bio || "")}</textarea></label>`;
-  if (type === "equipe") html += `<label>Sobre a Equipe<textarea name="bio" rows="3" maxlength="800">${esc(d.bio || "")}</textarea></label>`;
+  if (type === "equipe") html += `<fieldset><legend>Recrutamento</legend><label class="inline"><input type="checkbox" name="recruiting" ${u.recruiting ? "checked" : ""}> Estamos <b>recrutando</b> novos operadores</label>
+    <label style="margin:8px 0 0">Recado para quem quer entrar (opcional)<input name="recruitMsg" maxlength="160" placeholder="Ex.: treinos aos sábados, precisa de equipamento próprio" value="${esc(d.recruitMsg || "")}"></label></fieldset>
+    <label>Sobre a Equipe<textarea name="bio" rows="3" maxlength="800">${esc(d.bio || "")}</textarea></label>`;
   if (type === "associacao") html += `
     <label>Missão<textarea name="mission" rows="3" maxlength="800" required>${esc(d.mission || "")}</textarea></label>
     <label>Quadro diretivo (um por linha: Cargo: Nome)<textarea name="board" rows="4" maxlength="1200">${esc(d.board || "")}</textarea></label>`;
@@ -117,6 +154,10 @@ async function collect(f, type, prev = {}) {
     if (uf) Object.assign(card, { uf, mun, region: regionOf(uf), city: uf === "EX" ? mun : `${mun}/${uf}` });
     else Object.assign(card, { uf: "", mun: "", region: "", city: prev.uf ? "" : prev.city || "" }); // operador/armeiro sem localização: mantém o texto antigo
   }
+  const cov = f.elements.cover?.files?.[0];
+  if (cov) card.cover = await saveMedia(cov, S.user.uid, 1280); else if (f.elements.nocover?.checked) card.cover = ""; else if (prev.cover) card.cover = prev.cover;
+  if (type === "operador") card.callsign = val("callsign");
+  if (type === "equipe") card.recruiting = !!f.elements.recruiting?.checked;
   const file = f.elements.photo?.files?.[0];
   if (file) card.photo = await saveMedia(file, S.user.uid, 360); else if (prev.photo) card.photo = prev.photo;
   const details = { socials: {} };
@@ -129,7 +170,7 @@ async function collect(f, type, prev = {}) {
     card.armeiro = !!f.elements.armeiro?.checked;
     details.armserv = card.armeiro ? val("armserv") : "";
   }
-  for (const k of ["bio", "mission", "board", "contact"]) if (f.elements[k]) details[k] = val(k);
+  for (const k of ["bio", "mission", "board", "contact", "recruitMsg"]) if (f.elements[k]) details[k] = val(k);
   if (f.elements.ecommerce) { details.ecommerce = safeUrl(val("ecommerce")); if (val("ecommerce") && !details.ecommerce) throw new Error("O link do e-commerce precisa começar com https://"); }
   return { card, details };
 }
@@ -153,9 +194,12 @@ export function renderOnboarding(el) {
       const { card, details } = await collect(f, type);
       const me = S.user.uid;
       const batch = writeBatch(db);
-      batch.set(doc(db, "users", me), { ...card, type, notif: true, createdAt: serverTimestamp(), termsAt: serverTimestamp() });
+      let inv = ""; try { inv = localStorage.getItem("6mm:convite") || ""; } catch { }
+      if (inv === me) inv = "";
+      batch.set(doc(db, "users", me), { ...card, type, notif: true, createdAt: serverTimestamp(), termsAt: serverTimestamp(), ...(inv ? { invitedBy: inv } : {}) });
       batch.set(doc(db, "details", me), details);
       await batch.commit();
+      if (inv) { notify(inv, "convite", me, card.name); try { localStorage.removeItem("6mm:convite"); } catch { } }
       const s = await getDoc(doc(db, "users", me));
       enterApp({ id: me, ...s.data() });
     } catch (err) { toast(errMsg(err)); b.disabled = false; b.textContent = "Criar perfil"; }

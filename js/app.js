@@ -1,6 +1,6 @@
 // 6mm — A Rede Social do Airsoft: inicialização, login e navegação
 import {
-  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, collection, query, where, onSnapshot, limit
+  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp
 } from "./fb.js";
 import { S } from "./state.js";
 import { $, esc, errMsg, hydrate, toast } from "./ui.js";
@@ -113,11 +113,50 @@ function drawVerify() {
   };
 }
 
+// convite: ?c=UID no link guarda quem convidou até a pessoa criar o perfil
+try { const c = new URLSearchParams(location.search).get("c"); if (c && /^[A-Za-z0-9]{20,40}$/.test(c)) { localStorage.setItem("6mm:convite", c); history.replaceState(null, "", location.pathname + location.hash); } } catch { }
+
 export function enterApp(me) {
   S.me = me;
+  try { localStorage.setItem("6mm:volta", "1"); } catch { }
+  if (S.admin) refreshHome().catch(() => { });
+  vespera().catch(() => { });
   drawVerify();
   stopGlobal(); startGlobal();
   if (!location.hash) location.hash = "#feed"; else route();
+}
+
+// aviso de véspera: jogo confirmado que começa hoje ou amanhã (aparece no topo ao abrir o app)
+async function vespera() {
+  $("#eve")?.remove();
+  const ids = (S.me.going || []).slice(-10); if (!ids.length) return;
+  const ds = await Promise.all(ids.map(i => getDoc(doc(db, "events", i)).catch(() => null)));
+  const now = new Date(), hoje = new Date(now).setHours(0, 0, 0, 0);
+  const ev = ds.filter(d => d?.exists()).map(d => ({ id: d.id, ...d.data() }))
+    .filter(e => { const t = e.start.toMillis(); return t >= now - 6 * 36e5 && t < hoje + 2 * 864e5; })
+    .sort((a, b) => a.start.toMillis() - b.start.toMillis())[0];
+  if (!ev || sessionStorage.getItem("6mm:eve:" + ev.id)) return;
+  const dia = new Date(ev.start.toMillis()).setHours(0, 0, 0, 0) === hoje ? "é hoje" : "é amanhã";
+  const h = new Date(ev.start.toMillis()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const a = document.createElement("a");
+  a.id = "eve"; a.className = "wrap card eve"; a.href = "#evento/" + ev.id;
+  a.innerHTML = `⏰ Seu jogo <b>${esc(ev.name)}</b> ${dia}, às ${h}${ev.city ? " · " + esc(ev.city) : ""}. Confira os detalhes!`;
+  a.onclick = () => { try { sessionStorage.setItem("6mm:eve:" + ev.id, "1"); } catch { } a.remove(); };
+  view.before(a);
+}
+
+// números públicos da tela de entrada: o admin atualiza ao usar o app (no máximo a cada 6 h)
+async function refreshHome() {
+  const h = await getDoc(doc(db, "public", "home"));
+  if (h.exists() && Date.now() - (h.data().ts?.toMillis?.() || 0) < 6 * 36e5) return;
+  const users = collection(db, "users"), ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
+  const fim = new Date(ini); fim.setMonth(fim.getMonth() + 1);
+  const [ops, eqs, evs] = await Promise.all([
+    getCountFromServer(query(users, where("type", "==", "operador"))),
+    getCountFromServer(query(users, where("type", "==", "equipe"))),
+    getCountFromServer(query(collection(db, "events"), where("start", ">=", Timestamp.fromDate(ini)), where("start", "<", Timestamp.fromDate(fim))))
+  ]);
+  await setDoc(doc(db, "public", "home"), { ops: ops.data().count, equipes: eqs.data().count, eventosMes: evs.data().count, ts: serverTimestamp() });
 }
 
 // ---------- início ----------
@@ -125,7 +164,7 @@ if (!configured) {
   view.innerHTML = `<div class="card col"><h2>Falta configurar o Firebase</h2><p>Abra o arquivo <b>js/firebase-config.js</b> e cole a configuração do seu projeto Firebase. O passo a passo está no README.</p></div>`;
 } else {
   onAuthStateChanged(auth, async user => {
-    stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove();
+    stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove(); $("#eve")?.remove();
     if (!user) { nav.hidden = true; renderLogin(view); return; }
     view.innerHTML = '<p class="meta">Entrando…</p>';
     try {

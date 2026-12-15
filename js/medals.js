@@ -13,8 +13,13 @@ const I = {
   inteligencia: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
   tl: '<path d="M12 2l3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5L7 14.5l-5-5 7-1z" fill="#fff"/>',
   posts: '<path d="M4 4h16v11H9l-5 5z" stroke-width="2"/><path d="M8 9h8M8 12h5" stroke-width="2"/>',
-  veterano: '<path d="M4 8l8-5 8 5M4 14l8-5 8 5M4 20l8-5 8 5" stroke-width="2.2"/>'
+  veterano: '<path d="M4 8l8-5 8 5M4 14l8-5 8 5M4 20l8-5 8 5" stroke-width="2.2"/>',
+  eventos: '<rect x="3" y="5" width="18" height="16" rx="2" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-5" stroke-width="2"/>',
+  recruta: '<circle cx="9" cy="8" r="4" stroke-width="2"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" stroke-width="2"/>',
+  completo: '<path d="M4 12.5l5 5L20 6.5" stroke-width="3"/>'
 };
+// Ícones das classes e especialidades (patches do perfil)
+export const PATCH_ICON = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(I[k] || I.tl).replace(/fill="#fff"/g, 'fill="currentColor"')}</svg>`;
 
 // Medalhas de destaque em eventos (outorgadas pelo criador do evento)
 export const EVENT_MEDALS = {
@@ -93,3 +98,17 @@ export function brasao(team, title, color = "#3b4321", photo = "", size = 76) {
   ${title !== null ? `<figcaption>${esc(title)}${team ? `<small>${esc(team)}</small>` : ""}</figcaption>` : ""}</figure>`;
 }
 export const BRASAO_CORES = ["#3b4321", "#2f3e4d", "#6b2121", "#1d1d1d", "#5a4a2a", "#2f5a3a", "#8a6d1f", "#4a2f5a", "#7a2e12", "#1f4f6b"];
+
+// Participação em eventos (confirmações de presença)
+export function eventsMedal(n) {
+  const tiers = [[50, "platina", "50 eventos"], [25, "ouro", "25 eventos"], [10, "prata", "10 eventos"], [5, "bronze", "5 eventos"], [1, "bronze", "Primeiro evento"]];
+  const t = tiers.find(x => n >= x[0]); if (!t) return "";
+  return medal("eventos", TIER[t[1]][1], t[2], TIER[t[1]][0]);
+}
+// Recrutador: pessoas que entraram no 6mm pelo link de convite
+export function recruiterMedal(n) {
+  const tiers = [[25, "ouro", "Recrutador: 25 convidados"], [10, "prata", "Recrutador: 10 convidados"], [3, "bronze", "Recrutador: 3 convidados"], [1, "bronze", "Primeiro convidado"]];
+  const t = tiers.find(x => n >= x[0]); if (!t) return "";
+  return medal("recruta", TIER[t[1]][1], t[2], TIER[t[1]][0]);
+}
+export const completeMedal = () => medal("completo", "#3b4321", "Perfil completo", "#cdb98d");

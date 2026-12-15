@@ -30,7 +30,18 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'evCount', 'going', 'evLast']; }
+    // presença em evento conta +1/-1 na insígnia de eventos, sempre junto com a confirmação (ou retirada) de presença
+    function rsvpOk() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let ok = !request.resource.data.diff(resource.data).affectedKeys().hasAny(['evCount', 'going', 'evLast']);
+      return ok || (d.evLast is string && (
+        (d.evCount == o.get('evCount', 0) + 1 && d.evLast in d.going && !(d.evLast in o.get('going', []))
+          && existsAfter(/databases/$(database)/documents/events/$(d.evLast)/rsvps/$(uid())))
+        || (d.evCount == o.get('evCount', 0) - 1 && !(d.evLast in d.going) && d.evLast in o.get('going', [])
+          && !existsAfter(/databases/$(database)/documents/events/$(d.evLast)/rsvps/$(uid())))));
+    }
     // users: cartão público (nome, foto, tipo, cidade). O tipo não muda depois de criado.
     match /users/{id} {
       allow read: if signed();
@@ -38,8 +49,9 @@ service cloud.firestore {
         && request.resource.data.type in ['operador', 'equipe', 'associacao', 'lojista', 'armeiro']
         && str(request.resource.data.name, 2, 60) && request.resource.data.private is bool
         && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt)
-        && request.resource.data.keys().hasOnly(USER_KEYS());
-      allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS())
+        && request.resource.data.keys().hasOnly(USER_KEYS().concat(['invitedBy']))
+        && request.resource.data.get('evCount', 0) == 0 && request.resource.data.get('invitedBy', '') != uid();
+      allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS()) && rsvpOk()
         && request.resource.data.type == resource.data.type
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.termsAt == resource.data.termsAt
@@ -137,8 +149,13 @@ service cloud.firestore {
     }
 
     // ---------- eventos (só Equipes e Associações) ----------
+    // números da tela de entrada (atualizados pelo admin)
+    match /public/{doc} { allow read: if true; }
+
     match /events/{id} {
-      allow read: if signed();
+      // quem ainda não entrou vê só os próximos jogos na tela de entrada (no máximo 6 por consulta)
+      allow get: if signed();
+      allow list: if signed() || request.query.limit <= 6;
       allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
         && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
@@ -198,7 +215,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

@@ -35,6 +35,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     return `<article class="card" data-id="${esc(p.id)}">
       <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
+      ${KINDS_POST[p.kind] || p.event ? `<p class="ptags">${KINDS_POST[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KINDS_POST[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
       ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
       ${pics(p.media)}
       ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
@@ -162,13 +163,16 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
   };
 }
 
-export async function createPost(text, files = [], shareOf = null) {
+// tipos de publicação (filtro no Feed)
+export const KINDS_POST = { jogo: ["🎯", "Procuro jogo"], relato: ["📝", "Relato de jogo"], venda: ["🏷️", "Vendo/Troco"] };
+export async function createPost(text, files = [], shareOf = null, extra = {}) {
   const media = [];
   for (const f of files.slice(0, 4)) media.push(await saveMedia(f, S.user.uid));
   const ref = doc(collection(db, "posts"));
   await setDoc(ref, {
     author: S.user.uid, authorType: S.me.type, text: text.slice(0, 3000), media, shareOf: shareOf || null,
-    visibility: S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp()
+    visibility: S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
+    ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
   return ref.id;
 }
@@ -194,17 +198,21 @@ async function nextEvent(box) {
 }
 
 export async function renderFeed(el, _, alive) {
-  let sort = "recentes", tf = "todos", pub = [], priv = [];
+  let sort = "recentes", tf = "todos", kf = "", pub = [], priv = [];
   el.innerHTML = `<div class="col">
     <div id="nextev"></div>
     <form class="card" id="comp">
       <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
       <textarea name="t" data-mention rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento… Use @ para marcar alguém." aria-label="Nova publicação"></textarea>
       <div class="row" style="justify-content:space-between;align-items:center">
+        <select name="k" aria-label="Tipo de publicação" style="width:auto;flex:1;min-width:130px"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}">${i} ${l}</option>`).join("")}</select>
+        <select name="ev" aria-label="Marcar evento" style="width:auto;flex:1;min-width:130px" hidden><option value="">📷 Marcar evento</option></select>
+      </div><div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
         <label class="ghost" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Fotos (até 4)<input type="file" name="f" accept="image/*" multiple hidden></label>
         <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
     </form>
     <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="chips" id="kf">${[["", "Tudo"], ...Object.entries(KINDS_POST).map(([k, [i, l]]) => [k, i + " " + l])].map(([k, l]) => `<button data-k="${k}" class="${k === kf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
   nextEvent($("#nextev", el)).catch(() => { });
@@ -217,6 +225,7 @@ export async function renderFeed(el, _, alive) {
   const show = () => {
     const seen = new Set(), all = [...pub, ...priv].filter(p => !seen.has(p.id) && seen.add(p.id));
     let v = tf === "todos" ? all : all.filter(p => p.authorType === tf);
+    if (kf) v = v.filter(p => p.kind === kf);
     v.sort(sort === "recentes" ? (a, b) => (b.ts?.toMillis?.() || Infinity) - (a.ts?.toMillis?.() || Infinity) : (a, b) => score(b) - score(a));
     list.set(v);
     const mb = $("#more", el);
@@ -259,8 +268,20 @@ export async function renderFeed(el, _, alive) {
   })();
   $("#more", el).onclick = e => { const b = e.target.closest("#morebtn"); if (b) more(b); };
   $("#sort", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; sort = b.dataset.s; $$on("#sort", el, b); show(); };
+  $("#kf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; kf = b.dataset.k; $$on("#kf", el, b); show(); };
   $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); show(); };
   const comp = $("#comp", el);
+  // "Marcar evento": jogos em que a pessoa confirmou presença (últimos 60 dias ou hoje) → vai para o álbum do evento
+  (async () => {
+    const ids = (S.me.going || []).slice(-10);
+    if (!ids.length) return;
+    const ds = await Promise.all(ids.map(i => getDoc(doc(db, "events", i)).catch(() => null)));
+    const now = Date.now(), ok = ds.filter(d => d?.exists()).map(d => ({ id: d.id, ...d.data() }))
+      .filter(e => e.start.toMillis() <= now + 864e5 && e.start.toMillis() >= now - 60 * 864e5).sort((a, b) => b.start.toMillis() - a.start.toMillis());
+    if (!ok.length || !alive()) return;
+    comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
+    comp.ev.hidden = false;
+  })().catch(() => { });
   comp.f.onchange = () => { $("#nf", el).textContent = comp.f.files.length ? `${Math.min(4, comp.f.files.length)} foto(s)` : ""; };
   comp.onsubmit = async e => {
     e.preventDefault();
@@ -269,7 +290,8 @@ export async function renderFeed(el, _, alive) {
     if (!text && !files.length) return toast("Escreva algo ou escolha uma foto.");
     const b = comp.querySelector(".pri"); b.disabled = true; b.textContent = "Publicando…";
     try {
-      const id = await createPost(text, files);
+      const evOpt = comp.ev.selectedOptions[0];
+      const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "" });
       tagged.forEach(i => notify(i, "mention_post", id, text));
       comp.reset(); $("#nf", el).textContent = "";
       if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }

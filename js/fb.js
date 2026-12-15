@@ -8,7 +8,7 @@ import {
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where,
   orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch, getCountFromServer,
-  deleteField, Timestamp, increment, startAfter
+  deleteField, Timestamp, increment, startAfter, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, appCheckKey } from "./firebase-config.js";
 
@@ -28,5 +28,5 @@ export {
   GoogleAuthProvider, FacebookAuthProvider, signInWithPopup, signInWithRedirect, signOut,
   sendPasswordResetEmail, sendEmailVerification,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit,
-  getDocs, onSnapshot, serverTimestamp, writeBatch, getCountFromServer, deleteField, Timestamp, increment, startAfter
+  getDocs, onSnapshot, serverTimestamp, writeBatch, getCountFromServer, deleteField, Timestamp, increment, startAfter, arrayUnion, arrayRemove
 };

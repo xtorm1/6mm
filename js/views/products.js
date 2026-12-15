@@ -1,7 +1,7 @@
 // Market (antes "Produtos") de Lojistas e Armeiros: seções separadas, lojas favoritas, avisos para quem favoritou
 import { db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed, avatar } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed, avatar, VERIF } from "../ui.js";
 import { notify, report } from "../data.js";
 
 const brl = v => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -11,7 +11,8 @@ export function productCard(p, store) {
   const link = safeUrl(p.link);
   return `<article class="card prod" data-pid="${esc(p.id)}">
     ${p.media?.length ? `<div class="pics" style="margin:-14px -14px 10px">${p.media.map(m => img(m, "", p.title)).join("")}</div>` : ""}
-    <p class="price">${brl(p.price)}</p><h3>${esc(p.title)}</h3>
+    ${p.oldPrice > p.price ? `<span class="promo">PROMOÇÃO −${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ""}
+    <p class="price">${p.oldPrice > p.price ? `<s>${brl(p.oldPrice)}</s> ` : ""}${brl(p.price)}</p><h3>${esc(p.title)}</h3>
     ${userLink(store)}
     ${p.desc ? `<p class="txt" style="margin-top:8px">${esc(p.desc)}</p>` : ""}
     ${ytEmbed(p.video)}
@@ -44,14 +45,15 @@ export async function renderProducts(el, arg, alive) {
       sellers[side] = ds.map(d => ({ id: d.id, ...d.data() })).filter(u => sideOf(u) === side);
     }
     if (!alive()) return;
-    const l = sellers[side];
-    box.innerHTML = l.length ? l.map(u => `<a href="#perfil/${esc(u.id)}" title="${esc(u.name)}">${avatar(u)}<span>${esc(u.name)}</span>${u.city ? `<small>${esc(u.city)}</small>` : ""}</a>`).join("")
-      : `<p class="meta">Nenhum ${side === "loja" ? "lojista" : "armeiro"} cadastrado ainda.</p>`;
+    const l = [...sellers[side]].sort((a, b) => (S.me.uf && b.uf === S.me.uf) - (S.me.uf && a.uf === S.me.uf) || (b.verified ? 1 : 0) - (a.verified ? 1 : 0));
+    box.innerHTML = l.length ? l.map(u => `<a href="#perfil/${esc(u.id)}" title="${esc(u.name)}">${avatar(u)}<span>${esc(u.name)}${u.verified ? " " + VERIF : ""}</span>${u.city ? `<small>${esc(u.city)}</small>` : ""}</a>`).join("")
+      : `<p class="meta">Nenhum ${side === "loja" ? "lojista" : "armeiro"} cadastrado ainda.${seller ? " Seja o primeiro a anunciar!" : ' Conhece algum? Convide pelo seu Perfil (📣 Convidar amigos).'}</p>`;
   }
   const draw = () => {
     $("#mdesc", el).textContent = SIDES[side][2];
     el.querySelectorAll("#mside button").forEach(b => b.setAttribute("aria-selected", b.dataset.side === side));
-    let v = all.filter(p => sideOf(users[p.author]) === side);
+    const uf = S.me.uf, near = p => uf && users[p.author]?.uf === uf ? 0 : 1;
+    let v = all.filter(p => sideOf(users[p.author]) === side).sort((a, b) => near(a) - near(b)); // do seu estado primeiro (mantém a ordem por data)
     if (filt === "fav") v = v.filter(p => favs.has(p.author));
     $("#plist", el).innerHTML = v.map(p => productCard(p, users[p.author])).join("") ||
       `<div class="empty"><h3>Nada por aqui</h3><p>${filt === "fav" ? `Favorite ${side === "loja" ? "lojas" : "armeiros"} no perfil deles para ver os anúncios aqui.` : `Nenhum anúncio de ${side === "loja" ? "loja" : "armeiro"} ainda.`}</p></div>`;
@@ -79,6 +81,7 @@ function newProduct() {
   modal("Novo produto", `<form>
     <label>Nome do produto<input name="t" required maxlength="120"></label>
     <label>Preço (R$)<input name="p" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+    <label>Preço antigo (opcional, para mostrar como promoção)<input name="op" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 899,90"></label>
     <label>Descrição<textarea name="d" rows="4" maxlength="2000"></textarea></label>
     <label>Fotos (até 4)<input name="f" type="file" accept="image/*" multiple required></label>
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" placeholder="https://youtube.com/…"></label>
@@ -93,7 +96,7 @@ function newProduct() {
         for (const file of [...f.f.files].slice(0, 4)) media.push(await saveMedia(file, S.user.uid));
         const ref = doc(collection(db, "products"));
         const title = f.t.value.trim();
-        await setDoc(ref, { author: S.user.uid, title, price: Number(f.p.value), desc: f.d.value.trim(), media, video: safeUrl(f.v.value), link: safeUrl(f.l.value), ts: serverTimestamp() });
+        await setDoc(ref, { author: S.user.uid, title, price: Number(f.p.value), ...(Number(f.op.value) > Number(f.p.value) ? { oldPrice: Number(f.op.value) } : {}), desc: f.d.value.trim(), media, video: safeUrl(f.v.value), link: safeUrl(f.l.value), ts: serverTimestamp() });
         close(); toast("Produto publicado!");
         // avisa quem favoritou a loja
         const fs = await getDocs(query(collection(db, "favorites"), where("store", "==", S.user.uid), limit(300)));

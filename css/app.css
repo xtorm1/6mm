@@ -278,3 +278,72 @@ main{padding-bottom:120px}
 .mpeople a{flex:0 0 76px;display:grid;justify-items:center;gap:3px;text-align:center;text-decoration:none;font-size:12px;line-height:1.15}
 .mpeople a span{font-weight:600;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpeople a small{opacity:.8;font-size:11px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- abertura: a bolinha sai do cano e o 6MM aparece ---------- */
+.ball{animation:shot .9s cubic-bezier(.2,.7,.3,1) both}
+@keyframes shot{from{transform:translateX(-74px);opacity:0}12%{opacity:1}to{transform:none;opacity:1}}
+.lock .logo{display:inline-block;animation:pop .4s .75s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.ball,.lock .logo,.traj{animation:none}}
+
+/* ---------- tela de entrada ---------- */
+.hero{max-width:560px;margin:6px auto 16px;text-align:center}
+.hero h1{font:800 clamp(30px,8vw,44px)/1.02 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:6px 0 8px;color:#f1ecdc;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero>p{margin:0 auto 14px;max-width:440px;color:#f1ecdc;opacity:.92}
+.hstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.hstats div{background:rgba(0,0,0,.45);border:1px solid rgba(241,236,220,.25);border-radius:12px;padding:10px 4px}
+.hstats b{display:block;font:800 28px/1 "Barlow Condensed",sans-serif;color:#f1ecdc}
+.hstats small{font-size:12px;color:#f1ecdc;opacity:.85}
+.perks{display:grid;gap:8px;margin:0 0 14px;text-align:left}
+.perks div{display:flex;gap:12px;align-items:center;background:rgba(0,0,0,.4);border-radius:12px;padding:10px 12px;color:#f1ecdc}
+.perks svg{flex:none;color:var(--acc)}
+.perks b{display:block}.perks small{opacity:.85}
+.hevs{display:grid;gap:6px;margin:0 0 14px;text-align:left}
+.hevs h3{margin:0 0 2px;color:#f1ecdc;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.hevs div{background:#f1ecdc;color:#1b1e14;border-left:5px solid var(--acc);border-radius:10px;padding:8px 12px;text-shadow:none}
+.hevs small{display:block;color:#4d5340}
+.cta{display:block;width:100%;font-size:19px;padding:15px}
+
+/* ---------- perfil: ficha de operador ---------- */
+.ficha .cover{height:150px;position:relative;overflow:hidden}
+.ficha .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.callsign{margin:0;font:italic 700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--acc);letter-spacing:.02em}
+.verif{vertical-align:-2px;display:inline-block}
+.phead h2 .verif{width:22px;height:22px;vertical-align:-3px}
+.teamtag{display:inline-flex;align-items:center;gap:10px;margin:12px 0 4px;padding:6px 14px 6px 6px;border-radius:99px;background:#1f2a14;color:#f1ecdc;text-decoration:none;border:2px solid var(--acc)}
+.teamtag .av{width:38px;height:38px}
+.teamtag small{display:block;font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;color:var(--acc)}
+.teamtag b{font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.teamtag em{font-style:normal;font-size:12px;opacity:.8}
+.patches{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.patch{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;background:#3b4321;color:#efe6c8;
+  font:700 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;
+  outline:2px dashed rgba(239,230,200,.55);outline-offset:-5px;box-shadow:0 2px 0 #1f2a14,inset 0 0 0 1px #1f2a14}
+.patch.spec{background:#5b4a2b}
+.patch.tl{background:#1f2a14;color:var(--acc);outline-color:rgba(255,107,26,.7)}
+.chip.rec{background:var(--acc);color:#1b1e14}
+.recbox{display:grid;gap:3px;background:#fff3e6;color:#5a2d00;border-left:5px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:10px;text-shadow:none}
+.progress .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}
+.progress .bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.progress ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}
+.progress li{color:var(--mute)}.progress li.ok{color:var(--ink);text-decoration:line-through;opacity:.7}
+.covprev{display:block;margin:6px 0;max-width:260px;border-radius:10px;overflow:hidden}.covprev img{width:100%;display:block}
+.quemvai{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px}
+.quemvai .stack{display:flex}
+.quemvai .stack a{margin-left:-10px}.quemvai .stack a:first-child{margin-left:0}
+.quemvai .stack .av{width:34px;height:34px;border:2px solid var(--card)}
+.rank{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.rank li{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:var(--line)}
+.rank .ulink{flex:1;min-width:0}
+.rank .pos{font:800 20px "Barlow Condensed",sans-serif;width:34px;text-align:center}
+.rank .p1{color:#c9971c}.rank .p2{color:#7c848d}.rank .p3{color:#9a5f2c}
+.rank .pts{text-align:right;font-size:14px}.rank .pts small{display:block;color:var(--mute);font-size:11px}
+.eve{margin:14px 0 0;background:#1f2a14;color:#f1ecdc;border-left:5px solid var(--acc);text-decoration:none;display:block}
+.eve b{color:var(--acc)}
+.ptags{margin:6px 0 0}.chip.evtag{background:#1f2a14;color:var(--acc);text-decoration:none}
+.chip.k-jogo{background:#2f6f73;color:#fff}.chip.k-relato{background:#5b4a2b;color:#fff}.chip.k-venda{background:#b5452b;color:#fff}
+.promo{display:inline-block;background:#e8261c;color:#fff;font:800 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;padding:4px 8px;border-radius:6px;margin-bottom:6px}
+.price s{color:var(--mute);font-weight:500;font-size:.75em}
+.ficha .phead{position:relative;z-index:1}
+.teamtag b,.teamtag span{color:#f1ecdc}

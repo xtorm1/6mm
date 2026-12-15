@@ -1,13 +1,49 @@
 // Eventos: criados só por Equipes e Associações, confirmação de presença e medalhas de destaque
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp
+  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp,
+  writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
 const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
+import { mountPosts } from "./feed.js";
+
+// "Quem vai": fotos empilhadas + "Fulano, Ciclano e +N vão"
+function quemVai(rs, users, past) {
+  if (!rs.length) return `<p class="meta">${past ? "Ninguém confirmou presença." : "Seja o primeiro a confirmar presença!"}</p>`;
+  const nomes = rs.slice(0, 2).map(u => esc(users[u]?.name || "Operador")), resto = rs.length - nomes.length;
+  return `<div class="quemvai"><span class="stack">${rs.slice(0, 6).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</span>
+    <span><b>${nomes.join(", ")}</b>${resto > 0 ? ` e <b>+${resto}</b>` : ""} ${past ? (rs.length === 1 ? "foi" : "foram") : (rs.length === 1 ? "vai" : "vão")}</span></div>`;
+}
+
+// Ranking do mês: Equipes e Associações que mais movimentaram jogos (eventos criados x10 + presenças confirmadas)
+async function openRanking() {
+  const ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
+  const fim = new Date(ini); fim.setMonth(fim.getMonth() + 1);
+  const mes = ini.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  modal("🏆 Ranking de " + mes, `<label>Estado<select id="rkuf"><option value="">Todo o Brasil</option>${ufOptions("").replace('<option value="">Escolha…</option>', "")}</select></label><div id="rk"><p class="meta">Calculando…</p></div>`, async b => {
+    let rows = [];
+    try {
+      const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.fromDate(ini)), where("start", "<", Timestamp.fromDate(fim)), limit(200)));
+      const evs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      const counts = await Promise.all(evs.map(e => getCountFromServer(collection(db, "events", e.id, "rsvps")).then(c => c.data().count).catch(() => 0)));
+      const by = {};
+      evs.forEach((e, i) => { const r = by[e.author] ||= { id: e.author, ev: 0, pr: 0 }; r.ev++; r.pr += counts[i]; });
+      const us = await getUsers(Object.keys(by));
+      rows = Object.values(by).map(r => ({ ...r, u: us[r.id], pts: r.ev * 10 + r.pr })).filter(r => r.u).sort((a, b) => b.pts - a.pts);
+    } catch (e) { b.querySelector("#rk").innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; return; }
+    const draw = () => {
+      const uf = b.querySelector("#rkuf").value, l = rows.filter(r => !uf || r.u.uf === uf).slice(0, 15);
+      b.querySelector("#rk").innerHTML = l.length ? `<ol class="rank">${l.map((r, i) => `<li><span class="pos p${i + 1}">${i + 1}º</span>${userLink(r.u)}<span class="pts"><b>${r.pts}</b> pts<small>${r.ev} evento${r.ev === 1 ? "" : "s"} · ${r.pr} presença${r.pr === 1 ? "" : "s"}</small></span></li>`).join("")}</ol>
+        <p class="meta">Pontos: cada evento criado no mês vale 10, cada presença confirmada vale 1.</p>`
+        : '<div class="empty"><h3>Sem eventos este mês</h3><p>Crie um evento e coloque sua equipe no topo!</p></div>';
+    };
+    b.querySelector("#rkuf").onchange = draw; draw();
+  });
+}
 
 // link direto de um evento (#evento/ID), usado para compartilhar no WhatsApp
 export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
@@ -15,7 +51,7 @@ export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
 export async function renderEvents(el, _, alive, one = null) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
+  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
@@ -31,21 +67,35 @@ export async function renderEvents(el, _, alive, one = null) {
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
       ${ev.desc ? `<p class="txt">${esc(ev.desc)}</p>` : ""}
       ${ytEmbed(ev.video)}
-      <p class="meta"><b>${rs.length}</b> confirmado${rs.length === 1 ? "" : "s"}</p>
-      ${rs.length ? `<div class="row" style="justify-content:flex-start;gap:4px">${rs.slice(0, 16).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</div>` : ""}
+      ${quemVai(rs, users, past)}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
+        ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
       </div></article>`;
   };
   const draw = () => {
-    if (one) { $("#elist", el).innerHTML = evs.length ? card(evs[0]) : '<div class="empty"><h3>Evento não encontrado</h3><p>Ele pode ter sido apagado pelo organizador.</p></div>'; return; }
+    if (one) {
+      $("#elist", el).innerHTML = evs.length ? card(evs[0]) + `<h3 class="sub">📷 Álbum do evento</h3><p class="meta" style="margin-top:-4px">Fotos que os participantes publicaram marcando este evento. No Feed, use <b>Marcar evento</b> ao publicar.</p><div class="col" id="album"><p class="meta">Carregando…</p></div>`
+        : '<div class="empty"><h3>Evento não encontrado</h3><p>Ele pode ter sido apagado pelo organizador.</p></div>';
+      if (evs.length) loadAlbum();
+      return;
+    }
     $("#elist", el).innerHTML = evs.length ? `<div class="grid">${evs.map(card).join("")}</div>`
-      : `<div class="empty"><h3>${mode === "prox" ? "Nenhum evento marcado" : "Nenhum evento encerrado"}</h3><p>${org ? "Crie o primeiro evento da sua região." : "Equipes e Associações publicam os eventos aqui."}</p></div>`;
+      : `<div class="empty"><h3>${mode === "prox" ? "Nenhum evento marcado" : "Nenhum evento encerrado"}</h3><p>${org ? "Crie o primeiro evento da sua região e coloque sua equipe no ranking!" : "Equipes e Associações publicam os eventos aqui. Avise a sua equipe: compartilhe o 6mm pelo seu Perfil (📣 Convidar amigos)."}</p>${org && mode === "prox" ? '<button class="pri" data-newev="1">+ Criar evento</button>' : ""}</div>`;
   };
+  let albumList = null;
+  async function loadAlbum() {
+    const box = $("#album", el); if (!box) return;
+    albumList = mountPosts(box, '<div class="empty"><h3>Álbum vazio</h3><p>Esteve no jogo? Publique suas fotos no Feed marcando este evento.</p></div>');
+    try {
+      const s = await getDocs(query(collection(db, "posts"), where("event", "==", one), where("visibility", "==", "public"), limit(40)));
+      if (alive()) albumList.set(s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (b.ts?.toMillis?.() || 0) - (a.ts?.toMillis?.() || 0)));
+    } catch (e) { if (alive()) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
+  }
   async function loadRsvps() {
     await Promise.all(evs.map(async ev => {
       const s = await getDocs(collection(db, "events", ev.id, "rsvps")).catch(() => null);
@@ -73,18 +123,30 @@ export async function renderEvents(el, _, alive, one = null) {
   if (!one) $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
   $("#ne", el)?.addEventListener("click", () => eventForm());
   $("#cal", el)?.addEventListener("click", openCalendar);
+  $("#rkb", el)?.addEventListener("click", () => openRanking().catch(e => toast(errMsg(e))));
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     const me = S.user.uid;
     try {
       if (b.dataset.go) {
         const id = b.dataset.go, ref = doc(db, "events", id, "rsvps", me), ev = evs.find(x => x.id === id);
-        if ((rsvps[id] || []).includes(me)) await deleteDoc(ref);
-        else { await setDoc(ref, { ts: serverTimestamp() }); notify(ev?.author, "rsvp", id, ev?.name); }
+        const bt = writeBatch(db), uref = doc(db, "users", me), mine = S.me.going || [];
+        // presença conta para a insígnia de eventos (e para o aviso de véspera)
+        if ((rsvps[id] || []).includes(me)) {
+          bt.delete(ref);
+          if (mine.includes(id)) { bt.update(uref, { evCount: increment(-1), going: arrayRemove(id), evLast: id }); S.me.going = mine.filter(x => x !== id); S.me.evCount = (S.me.evCount || 1) - 1; }
+          await bt.commit();
+        } else {
+          bt.set(ref, { ts: serverTimestamp() });
+          if (!mine.includes(id)) { bt.update(uref, { evCount: increment(1), going: arrayUnion(id), evLast: id }); S.me.going = [...mine, id]; S.me.evCount = (S.me.evCount || 0) + 1; }
+          await bt.commit(); notify(ev?.author, "rsvp", id, ev?.name);
+        }
+        forgetUser(me);
         await loadRsvps(); draw();
       }
       if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; const gone = evs.find(x => x.id === b.dataset.del); await deleteDoc(doc(db, "events", b.dataset.del)); dropMedia(gone?.covers); toast("Evento apagado."); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
+      if (b.dataset.newev) eventForm();
       if (b.dataset.share) shareEvent(evs.find(x => x.id === b.dataset.share));
       if (b.dataset.rep) { const [ref, tg] = b.dataset.rep.split("/"); report("event", ref, tg); }
       if (b.dataset.award) awardModal(evs.find(x => x.id === b.dataset.award), rsvps[b.dataset.award] || [], users);
