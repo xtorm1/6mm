@@ -21,7 +21,8 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); globalThis.__
 new MutationObserver(() => hydrate(document)).observe(document.body, { childList: true, subtree: true });
 
 const ROUTES = {
-  feed: renderFeed, post: renderPost, perfil: renderProfile, editar: renderEditProfile,
+  feed: renderFeed, post: renderPost, tag: lazy("./views/feed.js", "renderTag"),
+  campos: lazy("./views/fields.js", "renderFields"), campo: lazy("./views/fields.js", "renderField"), perfil: renderProfile, editar: renderEditProfile,
   produtos: lazy("./views/products.js", "renderProducts"), market: lazy("./views/products.js", "renderProducts"), eventos: lazy("./views/events.js", "renderEvents"),
   evento: lazy("./views/events.js", "renderEvent"),
   mensagens: lazy("./views/messages.js", "renderInbox"), msg: lazy("./views/messages.js", "renderChat"),
@@ -47,7 +48,7 @@ export function drawNav() {
   const cur = location.hash.slice(1).split("/")[0] || "feed";
   nav.innerHTML = TABS.map(([k, l]) => {
     const href = k === "perfil" ? "#perfil/" + S.user.uid : "#" + k;
-    const on = cur === k || (k === "feed" && cur === "post") || (k === "eventos" && cur === "evento") || (k === "market" && cur === "produtos") || (k === "perfil" && (cur === "editar" || cur === "admin"));
+    const on = cur === k || (k === "feed" && (cur === "post" || cur === "tag")) || (k === "eventos" && (cur === "evento" || cur === "campos" || cur === "campo")) || (k === "market" && cur === "produtos") || (k === "perfil" && (cur === "editar" || cur === "admin"));
     return `<a href="${href}" ${on ? 'aria-current="page"' : ""}>${svg(k)}<span>${l}</span></a>`;
   }).join("");
   nav.hidden = false;

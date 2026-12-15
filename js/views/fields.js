@@ -1,0 +1,103 @@
+// Campos de jogo: cadastro (Equipes, Associações e admin), lista por estado, página do campo com os eventos dele
+import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp } from "../fb.js";
+import { S } from "../state.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs } from "../ui.js";
+import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
+
+export const canField = () => S.admin || S.me.type === "equipe" || S.me.type === "associacao";
+const locOf = f => f.uf === "EX" ? f.mun : `${f.mun}/${f.uf}`;
+
+// lista de campos (cache curto: usada também no formulário de eventos)
+let cache = null;
+export async function listFields() {
+  if (cache && Date.now() - cache.t < 5 * 60e3) return cache.l;
+  const s = await getDocs(query(collection(db, "fields"), limit(300)));
+  const l = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  cache = { t: Date.now(), l };
+  return l;
+}
+
+export async function renderFields(el, _, alive) {
+  let uf = S.me.uf && S.me.uf !== "EX" ? S.me.uf : "";
+  el.innerHTML = `<p style="margin:0 0 10px"><a href="#eventos">← Eventos</a></p>
+    <div class="sec"><div><h2>Campos de jogo</h2><p>Onde a gente joga: fotos, regras da casa e os eventos de cada campo.</p></div>${canField() ? '<button class="pri" id="nf">+ Campo</button>' : ""}</div>
+    <label>Estado<select id="fuf"><option value="">Todo o Brasil e exterior</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}" ${u === uf ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}<option value="EX">Fora do Brasil</option></select></label>
+    <div class="grid" id="flist"><p class="meta">Carregando…</p></div>`;
+  let all = [];
+  const draw = () => {
+    const l = all.filter(f => !uf || f.uf === uf);
+    $("#flist", el).innerHTML = l.map(f => `<a class="card fcard" href="#campo/${esc(f.id)}">
+        ${f.photos?.[0] ? `<div class="fpic">${img(f.photos[0], "", f.name)}</div>` : '<div class="fpic none">🏞️</div>'}
+        <b>${esc(f.name)}</b><small>${esc(locOf(f))}</small></a>`).join("")
+      || `<div class="empty"><h3>Nenhum campo ${uf ? "em " + esc(UF_NOMES[uf] || uf) : "cadastrado"}</h3><p>${canField() ? "Cadastre o campo onde sua equipe joga." : "Equipes e Associações cadastram os campos aqui."}</p></div>`;
+  };
+  try { all = await listFields(); } catch (e) { $("#flist", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; return; }
+  if (!alive()) return;
+  draw();
+  $("#fuf", el).onchange = e => { uf = e.target.value; draw(); };
+  $("#nf", el)?.addEventListener("click", () => fieldForm());
+}
+
+export async function renderField(el, id, alive) {
+  const s = await getDoc(doc(db, "fields", id)).catch(() => null);
+  if (!alive()) return;
+  if (!s?.exists()) { el.innerHTML = '<p style="margin:0 0 10px"><a href="#campos">← Campos</a></p><div class="empty"><h3>Campo não encontrado</h3></div>'; return; }
+  const f = { id, ...s.data() }, mine = f.author === S.user.uid;
+  const [us, evs] = await Promise.all([
+    getUsers([f.author]),
+    getDocs(query(collection(db, "events"), where("field", "==", id), limit(60))).then(r => r.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => [])
+  ]);
+  if (!alive()) return;
+  evs.sort((a, b) => b.start.toMillis() - a.start.toMillis());
+  const prox = evs.filter(e => endMs(e) >= Date.now()).reverse(), past = evs.filter(e => endMs(e) < Date.now());
+  const evRow = e => `<a class="card evrow" href="#evento/${esc(e.id)}"><b>${esc(e.name)}</b><small>${esc(fmtRange(e.start, e.end))}</small></a>`;
+  el.innerHTML = `<p style="margin:0 0 10px"><a href="#campos">← Campos</a></p>
+    <article class="card">
+      ${f.photos?.length ? `<div class="covers ${f.photos.length === 1 ? "one" : ""}" style="margin:-14px -14px 12px">${f.photos.map(p => img(p, "", f.name)).join("")}</div>` : ""}
+      <h2 style="margin:0">🏞️ ${esc(f.name)}</h2>
+      <p class="meta" style="margin:4px 0 8px">${esc(locOf(f))}${f.uf !== "EX" ? " · " + esc(regionOf(f.uf)) : ""}</p>
+      ${f.address ? `<p style="margin:0 0 8px">${esc(f.address)} · <a href="${esc(safeUrl(f.maps) || mapsUrl(f.address + " " + locOf(f)))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>` : ""}
+      ${f.desc ? `<p class="txt">${esc(f.desc)}</p>` : ""}
+      ${f.rules ? `<h3 class="sub" style="margin-top:12px">Regras da casa</h3><p class="txt">${esc(f.rules)}</p>` : ""}
+      <p class="meta" style="margin-top:10px">Cadastrado por</p>${userLink(us[f.author])}
+      ${mine || S.admin ? `<div class="row" style="justify-content:flex-start"><button class="ghost" id="fe">Editar</button><button class="x" id="fd">Apagar</button></div>` : ""}
+    </article>
+    <h3 class="sub">Próximos eventos aqui</h3>${prox.length ? `<div class="col">${prox.map(evRow).join("")}</div>` : '<p class="meta">Nenhum evento marcado neste campo.</p>'}
+    <h3 class="sub">Eventos que já aconteceram</h3>${past.length ? `<div class="col">${past.map(evRow).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>'}`;
+  $("#fe", el)?.addEventListener("click", () => fieldForm(f));
+  $("#fd", el)?.addEventListener("click", async () => {
+    if (!await confirmBox("Apagar este campo? Os eventos continuam, mas perdem o vínculo com ele.", "Apagar")) return;
+    try { await deleteDoc(doc(db, "fields", id)); dropMedia(f.photos); cache = null; toast("Campo apagado."); location.hash = "#campos"; } catch (e) { toast(errMsg(e)); }
+  });
+}
+
+function fieldForm(f = null) {
+  const ed = !!f, v = k => esc(ed ? f[k] || "" : "");
+  modal(ed ? "Editar campo" : "Novo campo de jogo", `<form>
+    <label>Nome do campo<input name="n" required maxlength="80" value="${v("name")}"></label>
+    <label>Estado<select name="uf" required>${ufOptions(ed ? f.uf : (S.me.uf || ""))}</select></label>
+    <label>Cidade<span class="citw"></span></label>
+    <label>Endereço ou referência<input name="a" maxlength="200" value="${v("address")}"></label>
+    <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" value="${v("maps")}"></label>
+    <label>Sobre o campo (tipo de terreno, estrutura, estacionamento…)<textarea name="d" rows="3" maxlength="1500">${v("desc")}</textarea></label>
+    <label>Regras da casa (FPS, proteção obrigatória, horários…)<textarea name="r" rows="3" maxlength="1500">${v("rules")}</textarea></label>
+    <label>Fotos (até 3)${ed && f.photos?.length ? " — envie novas só se quiser trocar todas" : ""}<input type="file" name="p" accept="image/*" multiple></label>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Cadastrar campo"}</button></div></form>`, (b, close) => {
+    const fm = b.querySelector("form");
+    bindCityPicker(fm, ed ? f.mun : "");
+    fm.onsubmit = async e => {
+      e.preventDefault(); const btn = fm.querySelector(".pri"); btn.disabled = true;
+      try {
+        const uf = fm.uf.value, mun = (fm.mun?.value || "").trim();
+        if (!uf || !mun) throw new Error("Escolha o estado e a cidade.");
+        const files = [...fm.p.files].slice(0, 3), photos = [];
+        for (const x of files) photos.push(await saveMedia(x, S.user.uid, 1280));
+        const data = { name: fm.n.value.trim(), uf, mun, region: regionOf(uf), address: fm.a.value.trim(), maps: safeUrl(fm.m.value), desc: fm.d.value.trim(), rules: fm.r.value.trim(), ...(photos.length || !ed ? { photos } : {}) };
+        if (ed) { await updateDoc(doc(db, "fields", f.id), data); if (photos.length) dropMedia(f.photos); }
+        else { const ref = doc(collection(db, "fields")); await setDoc(ref, { ...data, author: S.user.uid, ts: serverTimestamp() }); location.hash = "#campo/" + ref.id; }
+        cache = null; close(); toast(ed ? "Campo atualizado." : "Campo cadastrado!");
+        if (ed) dispatchEvent(new HashChangeEvent("hashchange"));
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; }
+    };
+  });
+}

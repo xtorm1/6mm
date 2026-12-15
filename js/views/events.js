@@ -11,6 +11,16 @@ import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
 const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 import { mountPosts } from "./feed.js";
 
+// Briefing: mapa tático, cronograma, regras e FPS por classe
+const FPS_CLS = [["assault", "Assault"], ["dmr", "DMR"], ["sniper", "Sniper"], ["suport", "Suport"]];
+function briefHtml(b = {}) {
+  const fps = FPS_CLS.filter(([k]) => b.fps?.[k]);
+  return `${b.map ? `<div class="bmap">${img(b.map, "", "Mapa tático")}</div>` : ""}
+    ${b.schedule ? `<h4>Cronograma</h4><ol class="sched">${b.schedule.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${b.rules ? `<h4>Regras do jogo</h4><p class="txt">${esc(b.rules)}</p>` : ""}
+    ${fps.length ? `<h4>Limite de FPS</h4><div class="fpsl">${fps.map(([k, l]) => `<span><b>${l}</b>${esc(b.fps[k])}</span>`).join("")}</div>` : ""}`;
+}
+
 // "Quem vai": fotos empilhadas + "Fulano, Ciclano e +N vão"
 function quemVai(rs, users, past) {
   if (!rs.length) return `<p class="meta">${past ? "Ninguém confirmou presença." : "Seja o primeiro a confirmar presença!"}</p>`;
@@ -51,7 +61,7 @@ export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
 export async function renderEvents(el, _, alive, one = null) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
+  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button><a class="ghost" href="#campos" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-grid;place-items:center;text-decoration:none">🏞️ Campos</a>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
@@ -63,6 +73,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
       <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${ev.city ? `${esc(ev.city)}/${esc(ev.uf)}` : esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
+      ${ev.field ? `<a class="chip evtag" href="#campo/${esc(ev.field)}">🏞️ ${esc(ev.fieldName || "Campo")}</a>` : ""}
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
       ${ev.desc ? `<p class="txt">${esc(ev.desc)}</p>` : ""}
@@ -70,6 +81,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${quemVai(rs, users, past)}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
+        ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 Briefing</button>` : ""}
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
@@ -79,7 +91,7 @@ export async function renderEvents(el, _, alive, one = null) {
   };
   const draw = () => {
     if (one) {
-      $("#elist", el).innerHTML = evs.length ? card(evs[0]) + `<h3 class="sub">📷 Álbum do evento</h3><p class="meta" style="margin-top:-4px">Fotos que os participantes publicaram marcando este evento. No Feed, use <b>Marcar evento</b> ao publicar.</p><div class="col" id="album"><p class="meta">Carregando…</p></div>`
+      $("#elist", el).innerHTML = evs.length ? card(evs[0]) + (evs[0].briefing ? `<h3 class="sub">📋 Briefing</h3><div class="card">${briefHtml(evs[0].briefing)}</div>` : "") + `<h3 class="sub">📷 Álbum do evento</h3><p class="meta" style="margin-top:-4px">Fotos que os participantes publicaram marcando este evento. No Feed, use <b>Marcar evento</b> ao publicar.</p><div class="col" id="album"><p class="meta">Carregando…</p></div>`
         : '<div class="empty"><h3>Evento não encontrado</h3><p>Ele pode ter sido apagado pelo organizador.</p></div>';
       if (evs.length) loadAlbum();
       return;
@@ -147,6 +159,7 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; const gone = evs.find(x => x.id === b.dataset.del); await deleteDoc(doc(db, "events", b.dataset.del)); dropMedia(gone?.covers); toast("Evento apagado."); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
       if (b.dataset.newev) eventForm();
+      if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
       if (b.dataset.share) shareEvent(evs.find(x => x.id === b.dataset.share));
       if (b.dataset.rep) { const [ref, tg] = b.dataset.rep.split("/"); report("event", ref, tg); }
       if (b.dataset.award) awardModal(evs.find(x => x.id === b.dataset.award), rsvps[b.dataset.award] || [], users);
@@ -172,6 +185,7 @@ function eventForm(ev = null, going = []) {
   modal(ed ? "Editar evento" : "Novo evento", `<form>
     <label>Nome do evento<input name="n" required maxlength="120" value="${v("name")}"></label>
     <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
+    <label>Campo de jogo (opcional)<select name="fld"><option value="">Nenhum / outro local</option></select><small class="meta">Escolhendo um campo cadastrado, o endereço é preenchido. <a href="#campos" data-close>Cadastrar campo</a></small></label>
     <label>Local (endereço)<input name="a" required maxlength="200" value="${v("address")}"></label>
     <label>Estado<select name="uf" required>${ufOptions(ed ? ev.uf || "" : "")}</select></label>
     <label>Cidade<span id="cityw"><select name="city" required disabled><option value="">Escolha o estado primeiro</option></select></span></label>
@@ -183,9 +197,29 @@ function eventForm(ev = null, going = []) {
     <label>Capa: imagem 2${ed ? " (trocar ou adicionar, opcional)" : ""}<input name="c2" type="file" accept="image/*"></label>
     ${ed && old[1] ? '<label class="row" style="justify-content:flex-start"><input type="checkbox" name="rm2" style="width:auto"> Remover a imagem 2</label>' : ""}
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" value="${v("video")}"></label>
+    <details class="brief-f" ${ed && ev.briefing ? "open" : ""}><summary><b>📋 Briefing (opcional)</b> mapa tático, regras, cronograma e FPS</summary>
+      ${ed && ev.briefing?.map ? `<span class="covprev">${img(ev.briefing.map, "", "Mapa tático atual")}</span>` : ""}
+      <label>Mapa tático (imagem)${ed && ev.briefing?.map ? " — envie outra só se quiser trocar" : ""}<input type="file" name="bm" accept="image/*"></label>
+      ${ed && ev.briefing?.map ? '<label class="inline"><input type="checkbox" name="bmrm"> Remover o mapa</label>' : ""}
+      <label>Cronograma (uma fase por linha)<textarea name="bs" rows="4" maxlength="1500" placeholder="07:00 Credenciamento e cronografagem&#10;08:00 Briefing geral&#10;08:30 Fase 1 — Tomada da vila&#10;12:00 Almoço">${esc(ed ? ev.briefing?.schedule || "" : "")}</textarea></label>
+      <label>Regras do jogo<textarea name="br" rows="4" maxlength="2000" placeholder="Distância mínima de engajamento, regra de morte, uso de granadas…">${esc(ed ? ev.briefing?.rules || "" : "")}</textarea></label>
+      <fieldset><legend>Limite de FPS por classe (opcional)</legend><div class="fpsg">${FPS_CLS.map(([k, l]) => `<label>${l}<input name="fps_${k}" maxlength="40" placeholder="Ex.: 400 FPS / 1,5 J" value="${esc(ed ? ev.briefing?.fps?.[k] || "" : "")}"></label>`).join("")}</div></fieldset>
+    </details>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), w = b.querySelector("#cityw");
+    import("./fields.js").then(m => m.listFields()).then(l => {
+      const cur = ed ? ev.field || "" : "";
+      fm.fld.innerHTML = '<option value="">Nenhum / outro local</option>' + l.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.name)} (${esc(x.uf === "EX" ? x.mun : x.mun + "/" + x.uf)})</option>`).join("");
+      fm.fld.onchange = () => {
+        const x = l.find(y => y.id === fm.fld.value); if (!x) return;
+        if (x.address) fm.a.value = x.address + (x.mun ? " — " + x.mun : "");
+        if (x.maps) fm.m.value = x.maps;
+        fm.dataset.want = x.mun || "";
+        if (x.uf && fm.uf.value !== x.uf) { fm.uf.value = x.uf; fm.uf.dispatchEvent(new Event("change")); }
+        else if (fm.city) fm.city.value = x.mun;
+      };
+    }).catch(() => { });
     const fillCities = async (keep = "") => {
       const uf = fm.uf.value;
       if (uf === "EX") { w.innerHTML = `<input name="city" required maxlength="80" placeholder="Cidade e país" value="${esc(keep)}">`; return; }
@@ -198,7 +232,7 @@ function eventForm(ev = null, going = []) {
         w.innerHTML = `<select name="city" required><option value="">Escolha a cidade…</option>${l.map(c => `<option ${c === keep ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
       } catch { w.innerHTML = `<input name="city" required maxlength="80" placeholder="Digite a cidade" value="${esc(keep)}">`; }
     };
-    fm.uf.addEventListener("change", () => fillCities());
+    fm.uf.addEventListener("change", () => { fillCities(fm.dataset.want || ""); fm.dataset.want = ""; });
     if (fm.uf.value) fillCities(ed ? ev.city || "" : "");
     fm.onsubmit = async e => {
       e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent;
@@ -219,8 +253,17 @@ function eventForm(ev = null, going = []) {
         if (f.c2.files[0]) covers[covers.length ? 1 : 0] = await saveMedia(f.c2.files[0], S.user.uid, 1280);
         const data = {
           name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, city: (f.city?.value || "").trim(), maps: safeUrl(f.m.value),
-          start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value)
+          start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value),
+          field: f.fld.value || null, fieldName: f.fld.value ? f.fld.selectedOptions[0].textContent.replace(/ \(.*\)$/, "") : ""
         };
+        // briefing
+        const oldMap = ed ? ev.briefing?.map || "" : "";
+        let map = f.bmrm?.checked ? "" : oldMap;
+        if (f.bm.files[0]) map = await saveMedia(f.bm.files[0], S.user.uid, 1600);
+        const fps = {}; FPS_CLS.forEach(([k]) => { const x = f["fps_" + k].value.trim(); if (x) fps[k] = x; });
+        const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps };
+        data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length ? br : null;
+        if (oldMap && oldMap !== map) dropMedia([oldMap]);
         if (ed) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
           dropMedia(old.filter(c => !data.covers.includes(c))); // capas trocadas

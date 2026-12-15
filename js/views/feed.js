@@ -6,7 +6,7 @@ import {
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
-import { encodeMentions, richText } from "../mention.js";
+import { encodeMentions, richText, tagsOf, normTag } from "../mention.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
@@ -172,9 +172,21 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   await setDoc(ref, {
     author: S.user.uid, authorType: S.me.type, text: text.slice(0, 3000), media, shareOf: shareOf || null,
     visibility: S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
+    ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
   return ref.id;
+}
+
+// ---------- página de uma hashtag (#tag/nome) ----------
+export async function renderTag(el, tag, alive) {
+  tag = normTag(tag);
+  el.innerHTML = `<div class="col"><p style="margin:0 0 10px"><a href="#feed">← Feed</a></p><div class="sec"><div><h2>#${esc(tag)}</h2><p>Publicações com esta hashtag.</p></div></div><div id="tposts"><p class="meta">Carregando…</p></div></div>`;
+  const list = mountPosts($("#tposts", el), `<div class="empty"><h3>Nada com #${esc(tag)} ainda</h3><p>Use <b>#${esc(tag)}</b> numa publicação para começar.</p></div>`);
+  try {
+    const s = await getDocs(query(collection(db, "posts"), where("tags", "array-contains", tag), where("visibility", "==", "public"), limit(60)));
+    if (alive()) list.set(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.ts?.toMillis?.() || 0) - (a.ts?.toMillis?.() || 0)));
+  } catch (e) { if (alive()) $("#tposts", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
 }
 
 // ---------- tela do feed ----------
@@ -212,6 +224,7 @@ export async function renderFeed(el, _, alive) {
         <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
     </form>
     <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="trend" id="trend" hidden></div>
     <div class="chips" id="kf">${[["", "Tudo"], ...Object.entries(KINDS_POST).map(([k, [i, l]]) => [k, i + " " + l])].map(([k, l]) => `<button data-k="${k}" class="${k === kf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
@@ -228,6 +241,12 @@ export async function renderFeed(el, _, alive) {
     if (kf) v = v.filter(p => p.kind === kf);
     v.sort(sort === "recentes" ? (a, b) => (b.ts?.toMillis?.() || Infinity) - (a.ts?.toMillis?.() || Infinity) : (a, b) => score(b) - score(a));
     list.set(v);
+    // Em alta: hashtags mais usadas nas publicações dos últimos 7 dias já carregadas
+    const cnt = {}, lim = Date.now() - 7 * 864e5;
+    all.filter(p => (p.ts?.toMillis?.() || Date.now()) >= lim).forEach(p => (p.tags || []).forEach(t => cnt[t] = (cnt[t] || 0) + 1));
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const tr = $("#trend", el);
+    if (tr) { tr.hidden = !top.length; tr.innerHTML = top.length ? `<b>🔥 Em alta</b>${top.map(([t, n]) => `<a class="htag" href="#tag/${esc(t)}">#${esc(t)}<small>${n}</small></a>`).join("")}` : ""; }
     const mb = $("#more", el);
     if (mb) mb.innerHTML = !noMore && live.size >= PAGE ? '<button class="ghost" id="morebtn" style="width:100%;background:var(--card);color:var(--ink);text-shadow:none">Carregar mais</button>' : "";
   };

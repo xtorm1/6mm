@@ -129,7 +129,7 @@ export async function renderProfile(el, id, alive) {
       ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
     </div>`;
     // vínculos por tipo
-    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}`;
+    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
       body += `<h3 class="sub">Team Leader chancelado</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
@@ -147,6 +147,7 @@ export async function renderProfile(el, id, alive) {
     const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
     body = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}` + body;
+    if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">⭐ Avaliações</h3><div id="revs"><p class="meta">Carregando…</p></div>`;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
     body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
   }
@@ -163,6 +164,8 @@ export async function renderProfile(el, id, alive) {
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   if (canSee) {
+    if ($("#gear", el)) import("./gear.js").then(m => m.mountLoadout($("#gear", el), id, mine)).catch(() => { });
+    if ($("#revs", el)) import("./gear.js").then(m => m.mountReviews($("#revs", el), id, u)).catch(() => { });
     const list = mountPosts($("#uposts", el), '<p class="meta">Nenhuma publicação.</p>');
     getDocs(query(pq, orderBy("ts", "desc"), limit(30))).then(s => alive() && list.set(s.docs.map(x => ({ id: x.id, ...x.data() }))))
       .catch(e => { if (alive()) $("#uposts", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });

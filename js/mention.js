@@ -55,6 +55,12 @@ export function encodeMentions(t, text) {
   return { text, ids: [...ids] };
 }
 // mostra o texto com as menções como links para o perfil
-export const richText = text => esc(text).replace(/@\[([^\]\n]{1,60})\]\(([A-Za-z0-9]{6,64})\)/g, (_, n, id) => `<a class="mention" href="#perfil/${id}">@${n}</a>`);
+// hashtags: #CQB, #milsim… (sem acento e em minúsculas na busca)
+export const normTag = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 30);
+const TAG_RE = /(^|[\s(])#([\p{L}\p{N}_]{2,30})/gu;
+export const tagsOf = text => [...new Set([...String(text || "").matchAll(TAG_RE)].map(m => normTag(m[2])).filter(t => t.length >= 2))].slice(0, 10);
+export const richText = text => esc(text)
+  .replace(/@\[([^\]\n]{1,60})\]\(([A-Za-z0-9]{6,64})\)/g, (_, n, id) => `<a class="mention" href="#perfil/${id}">@${n}</a>`)
+  .replace(TAG_RE, (_, pre, t) => normTag(t).length >= 2 ? `${pre}<a class="htag" href="#tag/${normTag(t)}">#${t}</a>` : _);
 // texto simples (para notificações)
 export const plainText = text => String(text || "").replace(/@\[([^\]\n]{1,60})\]\(([A-Za-z0-9]{6,64})\)/g, "@$1");

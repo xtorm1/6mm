@@ -18,6 +18,7 @@ const TXT = {
   award: n => `outorgou a você: ${n.text}`,
   rsvp: n => `confirmou presença em ${n.text}`,
   evedit: n => `alterou o evento ${n.text} (confira data e local)`,
+  review: n => `avaliou você com ${"★".repeat(Number(n.text) || 0)}`,
   convite: () => "entrou no 6mm pelo seu convite. Boas-vindas!",
   vespera: n => `Seu jogo ${n.text} é amanhã!`,
   product: n => `publicou um produto: ${n.text}`,
@@ -25,7 +26,7 @@ const TXT = {
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evedit: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref,
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evedit: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref, review: "#perfil/" + n.ref,
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 
