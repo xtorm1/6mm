@@ -26,7 +26,8 @@ const TIER = { bronze: ["#b0753a", "#8a5527"], prata: ["#a9b0b8", "#7c848d"], ou
 
 export function medal(icon, base, label, ring = "#cdb98d", size = 64) {
   return `<figure class="medal" title="${esc(label)}"><svg viewBox="0 0 64 84" width="${size}" height="${size * 84 / 64}" aria-hidden="true">
-  <path d="M18 0h12l5 26H23z" fill="#ff6b1a"/><path d="M34 0h12l-5 26H29z" fill="#3b4321"/><path d="M26 0h12v4H26z" fill="#cdb98d"/>
+  <path d="M18 1h28v20l-14 6-14-6z" fill="#e8dcb8"/><path d="M21.5 1h6v23.5l-6-2.6z" fill="#3b4321"/><path d="M36.5 1h6v20.9l-6 2.6z" fill="#3b4321"/><path d="M29.5 1h5v25.8l-2.5 1-2.5-1z" fill="#ff6b1a"/>
+  <path d="M18 1h28v20l-14 6-14-6z" fill="none" stroke="#1f2a14" stroke-width="1.6" stroke-linejoin="round"/><rect x="16" y="0" width="32" height="3.5" rx="1" fill="#1f2a14"/>
   <circle cx="32" cy="54" r="28" fill="${ring}"/><circle cx="32" cy="54" r="22.5" fill="${base}"/>
   <circle cx="32" cy="54" r="22.5" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2"/>
   <g transform="translate(20 42)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">${I[icon] || I.tl}</g></svg>
