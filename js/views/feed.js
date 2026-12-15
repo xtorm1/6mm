@@ -22,7 +22,8 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author), ...[...previews.values()].flatMap(v => v.list.map(c => c.author))];
     Object.assign(users, await getUsers(ids.filter(i => !users[i])));
   }
-  const pics = list => list?.length ? `<div class="pics">${list.map(m => img(m, "", "Foto da publicação")).join("")}</div>` : "";
+  // fotos sempre do mesmo tamanho (cortadas no centro); toque abre a foto inteira
+  const pics = list => list?.length ? `<div class="pics n${Math.min(list.length, 4)}">${list.slice(0, 4).map(m => img(m, "", "Foto da publicação")).join("")}</div>` : "";
   function card(p) {
     const u = users[p.author], mine = p.author === me();
     const rx = p.reactions || {}, my = rx[me()], cnt = {};
@@ -178,6 +179,15 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   });
   return ref.id;
 }
+
+// visualizador: tocar numa foto de publicação mostra a imagem inteira, sem corte
+document.addEventListener("click", e => {
+  const im = e.target.closest?.(".pics img"); if (!im || !im.src) return;
+  const lb = document.createElement("div");
+  lb.className = "lb"; lb.innerHTML = `<img src="${im.src}" alt=""><button class="x" aria-label="Fechar">✕</button>`;
+  lb.onclick = () => lb.remove();
+  document.body.append(lb);
+});
 
 // ---------- editar publicação: texto, tipo e fotos (tirar ou acrescentar, até 4) ----------
 function editPost(p, done) {
