@@ -21,7 +21,9 @@ img{max-width:100%}
 .brand{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 0 6px}
 .lock{display:flex;align-items:center;gap:8px;text-decoration:none;color:#f1ecdc}
 .mark{width:clamp(120px,26vw,180px);height:auto}
-.traj{animation:fly 1.2s linear infinite}@keyframes fly{to{stroke-dashoffset:-14}}
+/* rastro do tiro: aparece junto com a bolinha, some no fim e recomeça com ela */
+.traj{animation:trail 2.6s cubic-bezier(.2,.7,.3,1) infinite}
+@keyframes trail{0%{clip-path:inset(-3px 100% -3px 0);opacity:1}35%{clip-path:inset(-3px 0 -3px 0);opacity:1}80%{clip-path:inset(-3px 0 -3px 0);opacity:1}92%,100%{clip-path:inset(-3px 0 -3px 0);opacity:0}}
 .logo{font:400 clamp(34px,7vw,48px)/1 "Saira Stencil One",Impact,sans-serif;letter-spacing:.02em}
 .slogan{margin:4px 0 0;color:var(--tan);font-weight:500;font-size:15px}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-bottom:8px}
