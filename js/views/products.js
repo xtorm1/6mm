@@ -29,8 +29,8 @@ export async function renderProducts(el, arg, alive) {
   let all = [], favs = new Set(), filt = "todos", users = {}, side = arg === "armeiros" ? "armeiro" : "loja";
   const sellers = {};
   const seller = isType("lojista", "armeiro") || !!S.me.armeiro || S.admin;
-  el.innerHTML = `<div class="sec"><div><h2>Market</h2><p id="mdesc"></p></div>${seller ? '<button class="pri" id="np">+ Anunciar</button>' : ""}</div>
-    <div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div>
+  el.innerHTML = `<div class="sec"><div><h2>Market</h2><p id="mdesc"></p></div></div>
+    <div class="mbar"><div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div>${seller ? '<button class="pri" id="np">+ Anunciar</button>' : ""}</div>
     <div id="mpeople" class="mpeople"></div>
     <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Favoritos</button></div>
     <div class="grid" id="plist"><p class="meta">Carregando…</p></div>`;
