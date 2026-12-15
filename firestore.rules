@@ -95,10 +95,14 @@ service cloud.firestore {
     function isTL(team) { return get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
     match /chancelas/{id} {
       allow read: if signed();
-      allow create: if active() && request.resource.data.from == uid() && request.resource.data.status == 'pending'
+      allow create: if active() && ((request.resource.data.from == uid() && request.resource.data.status == 'pending'
         && id == request.resource.data.kind + '_' + uid() + '_' + request.resource.data.to
         && (validPair(request.resource.data.kind, myType(), get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type)
-            || (request.resource.data.kind == 'armeiro' && isArmeiroOp() && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'equipe'));
+            || (request.resource.data.kind == 'armeiro' && isArmeiroOp() && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'equipe')))
+        // Team Leader aprovado entra automaticamente como membro (criado pela própria Equipe)
+        || (request.resource.data.kind == 'membro' && request.resource.data.status == 'accepted' && request.resource.data.to == uid()
+            && id == 'membro_' + request.resource.data.from + '_' + uid()
+            && getAfter(/databases/$(database)/documents/chancelas/$('tl_' + request.resource.data.from + '_' + uid())).data.status == 'accepted'));
       // aprova: a própria Equipe/Associação ou, para novos membros, o Team Leader chancelado da Equipe
       allow update: if active() && onlyKeys(['status', 'acceptedAt']) && request.resource.data.status == 'accepted'
         && (resource.data.to == uid() || (resource.data.kind == 'membro' && isTL(resource.data.to)));

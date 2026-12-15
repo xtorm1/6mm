@@ -78,19 +78,32 @@ export async function requestChancela(kind, to) {
     } catch { }
   }
 }
+// Membro aprovado (direto ou por ser Team Leader): chancela de membro aceita + Operador e Equipe se seguem
+async function addMember(b, from, to) {
+  const mid = chId("membro", from, to);
+  const [m, f1, f2] = await Promise.all([getDoc(doc(db, "chancelas", mid)), getDoc(doc(db, "follows", pair(from, to))), getDoc(doc(db, "follows", pair(to, from)))]);
+  if (!m.exists()) b.set(doc(db, "chancelas", mid), { kind: "membro", from, to, status: "accepted", ts: serverTimestamp(), acceptedAt: serverTimestamp() });
+  else if (m.data().status !== "accepted") b.update(doc(db, "chancelas", mid), { status: "accepted", acceptedAt: serverTimestamp() });
+  if (!f1.exists()) b.set(doc(db, "follows", pair(from, to)), { a: from, b: to, ts: serverTimestamp() });
+  if (!f2.exists()) b.set(doc(db, "follows", pair(to, from)), { a: to, b: from, ts: serverTimestamp() });
+}
 export async function acceptChancela(id, c) {
-  if (c.kind === "membro") {
-    // membro aprovado: Operador e Equipe passam a se seguir automaticamente
+  if (c.kind === "membro" || c.kind === "tl") {
+    // Team Leader aprovado já entra automaticamente no quadro de membros
     const b = writeBatch(db);
     b.update(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
-    const [f1, f2] = await Promise.all([getDoc(doc(db, "follows", pair(c.from, c.to))), getDoc(doc(db, "follows", pair(c.to, c.from)))]);
-    if (!f1.exists()) b.set(doc(db, "follows", pair(c.from, c.to)), { a: c.from, b: c.to, ts: serverTimestamp() });
-    if (!f2.exists()) b.set(doc(db, "follows", pair(c.to, c.from)), { a: c.to, b: c.from, ts: serverTimestamp() });
+    await addMember(b, c.from, c.to);
     await b.commit();
   } else {
     await updateDoc(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
   }
   notify(c.from, "chancela_ok", c.kind);
+}
+// TLs aprovados antes desta regra: coloca no quadro de membros (roda quando a Equipe ou o admin abre o perfil)
+export async function syncTLMembers(team, tls, membros) {
+  const falta = tls.map(c => c.from).filter(f => !membros.some(m => m.from === f));
+  for (const f of falta) { const b = writeBatch(db); await addMember(b, f, team); await b.commit(); }
+  return falta.length;
 }
 // seguir uma Equipe de perfil público: sem pedido, já ficam seguindo um ao outro
 export async function followOpen(team) {
@@ -100,7 +113,11 @@ export async function followOpen(team) {
   await b.commit();
   notify(team, "follow_ok");
 }
-export const removeChancela = id => deleteDoc(doc(db, "chancelas", id));
+export async function removeChancela(id) {
+  await deleteDoc(doc(db, "chancelas", id));
+  // quem deixa de ser membro deixa também de ser Team Leader da Equipe
+  if (id.startsWith("membro_")) await deleteDoc(doc(db, "chancelas", "tl_" + id.slice(7))).catch(() => { });
+}
 export async function chancelasOf(id) {
   const col = collection(db, "chancelas");
   const [a, b] = await Promise.all([

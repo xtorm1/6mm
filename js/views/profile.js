@@ -4,7 +4,7 @@ import {
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
-import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
+import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers } from "../data.js";
 import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
@@ -91,6 +91,9 @@ export async function renderProfile(el, id, alive) {
   const soc = d.socials || {};
   const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
   const isTeam = t === "equipe" && (mine || S.admin);
+  if (isTeam && V.tls.some(c => !V.membros.some(m => m.from === c.from))) {
+    try { if (await syncTLMembers(id, V.tls, V.membros)) return renderProfile(el, id, alive); } catch { }
+  }
   const lines = s => esc(s).split("\n").filter(Boolean).join("<br>");
 
   let body = "";
@@ -169,7 +172,7 @@ export async function renderProfile(el, id, alive) {
         if (op === "req") { await requestChancela(kind, to); toast("Pedido de chancela enviado."); }
         else { if (!await confirmBox("Desfazer esta chancela?", "Desfazer")) return; await removeChancela(chId(kind, from, to)); }
       }
-      else if (b.dataset.rm) { if (!await confirmBox("Remover este vínculo?", "Remover")) return; await removeChancela(b.dataset.rm); }
+      else if (b.dataset.rm) { if (!await confirmBox(b.dataset.rm.startsWith("membro_") ? "Remover este membro? Se ele for Team Leader, deixa de ser também." : "Remover este vínculo?", "Remover")) return; await removeChancela(b.dataset.rm); }
       else if (b.dataset.br) return giveBrasao(b.dataset.br, people[b.dataset.br], u);
       else return;
       renderProfile(el, id, alive);
