@@ -8,7 +8,7 @@ import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unf
 import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
-import { adminDeleteProfile } from "./admin.js";
+const adminDeleteProfile = id => import("./admin.js").then(m => m.adminDeleteProfile(id));
 
 export async function renderProfile(el, id, alive) {
   forgetUser(id);
@@ -53,6 +53,8 @@ export async function renderProfile(el, id, alive) {
   if (mine) {
     btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
     btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
+    if (S.admin) btns.push(`<a class="ghost" href="#admin" style="display:inline-grid;place-items:center;text-decoration:none">Painel do Admin</a>`);
+    if (!matchMedia("(display-mode: standalone)").matches && (globalThis.__installEvt || /iphone|ipad/i.test(navigator.userAgent))) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
   } else {
     btns.push({
       none: `<button class="pri" data-act="follow">Seguir</button>`,
@@ -165,6 +167,12 @@ export async function renderProfile(el, id, alive) {
       else if (a === "report") return report("user", id, id);
       else if (a === "brasao") return giveBrasao(id, u, S.me);
       else if (a === "evmedal") return giveEventMedal(id, u);
+      else if (a === "install") {
+        const ev = globalThis.__installEvt;
+        if (ev) { ev.prompt(); await ev.userChoice.catch(() => { }); globalThis.__installEvt = null; b.remove(); }
+        else modal("Instalar o 6mm", `<p>No iPhone: toque em <b>Compartilhar</b> (o quadrado com a seta) no Safari e depois em <b>Adicionar à Tela de Início</b>.</p><div class="row"><button class="pri" data-close>Entendi</button></div>`);
+        return;
+      }
       else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) await signOut(auth); return; }
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {

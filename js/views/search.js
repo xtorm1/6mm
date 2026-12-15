@@ -2,7 +2,7 @@
 import { db, collection, query, where, orderBy, limit, getDocs } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, errMsg, userLink, TYPES } from "../ui.js";
-import { UFS, UF_NOMES } from "./calendar.js";
+import { UFS, UF_NOMES } from "../geo.js";
 
 export async function renderSearch(el, _, alive) {
   let tf = "todos", q = "", timer = 0, seq = 0, loc = "";

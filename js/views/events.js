@@ -3,15 +3,19 @@ import {
   db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
-import { openCalendar, ufOptions, UF_NOMES, loadCities } from "./calendar.js";
+import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
+const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 
-export async function renderEvents(el, _, alive) {
+// link direto de um evento (#evento/ID), usado para compartilhar no WhatsApp
+export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
+
+export async function renderEvents(el, _, alive, one = null) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
+  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
@@ -31,12 +35,14 @@ export async function renderEvents(el, _, alive) {
       ${rs.length ? `<div class="row" style="justify-content:flex-start;gap:4px">${rs.slice(0, 16).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</div>` : ""}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
+        <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
       </div></article>`;
   };
   const draw = () => {
+    if (one) { $("#elist", el).innerHTML = evs.length ? card(evs[0]) : '<div class="empty"><h3>Evento não encontrado</h3><p>Ele pode ter sido apagado pelo organizador.</p></div>'; return; }
     $("#elist", el).innerHTML = evs.length ? `<div class="grid">${evs.map(card).join("")}</div>`
       : `<div class="empty"><h3>${mode === "prox" ? "Nenhum evento marcado" : "Nenhum evento encerrado"}</h3><p>${org ? "Crie o primeiro evento da sua região." : "Equipes e Associações publicam os eventos aqui."}</p></div>`;
   };
@@ -49,6 +55,11 @@ export async function renderEvents(el, _, alive) {
   }
   const listen = () => {
     unsub?.();
+    if (one) {
+      unsub = track(onSnapshot(doc(db, "events", one), async d => { evs = d.exists() ? [{ id: d.id, ...d.data() }] : []; await loadRsvps(); if (alive()) draw(); },
+        err => { if (alive()) $("#elist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
+      return;
+    }
     const now = Timestamp.now(), col = collection(db, "events");
     const back = Timestamp.fromMillis(Date.now() - 31 * 864e5); // eventos de vários dias que já começaram e ainda não terminaram
     const q = mode === "prox" ? query(col, where("start", ">=", back), orderBy("start"), limit(80)) : query(col, where("start", "<", now), orderBy("start", "desc"), limit(40));
@@ -59,9 +70,9 @@ export async function renderEvents(el, _, alive) {
     }, err => { if (alive()) $("#elist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
   };
   listen();
-  $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
+  if (!one) $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
   $("#ne", el)?.addEventListener("click", () => eventForm());
-  $("#cal", el).addEventListener("click", openCalendar);
+  $("#cal", el)?.addEventListener("click", openCalendar);
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     const me = S.user.uid;
@@ -72,8 +83,9 @@ export async function renderEvents(el, _, alive) {
         else { await setDoc(ref, { ts: serverTimestamp() }); notify(ev?.author, "rsvp", id, ev?.name); }
         await loadRsvps(); draw();
       }
-      if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; await deleteDoc(doc(db, "events", b.dataset.del)); toast("Evento apagado."); }
+      if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; const gone = evs.find(x => x.id === b.dataset.del); await deleteDoc(doc(db, "events", b.dataset.del)); dropMedia(gone?.covers); toast("Evento apagado."); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
+      if (b.dataset.share) shareEvent(evs.find(x => x.id === b.dataset.share));
       if (b.dataset.rep) { const [ref, tg] = b.dataset.rep.split("/"); report("event", ref, tg); }
       if (b.dataset.award) awardModal(evs.find(x => x.id === b.dataset.award), rsvps[b.dataset.award] || [], users);
     } catch (err) { toast(errMsg(err)); }
@@ -149,6 +161,7 @@ function eventForm(ev = null, going = []) {
         };
         if (ed) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
+          dropMedia(old.filter(c => !data.covers.includes(c))); // capas trocadas
           if (f.warn?.checked) going.forEach(u => notify(u, "evedit", ev.id, data.name));
           close(); toast("Evento atualizado!");
         } else {
@@ -158,6 +171,15 @@ function eventForm(ev = null, going = []) {
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };
   });
+}
+
+// compartilha pelo menu do celular (WhatsApp, Instagram…) ou abre o WhatsApp direto
+async function shareEvent(ev) {
+  if (!ev) return;
+  const url = `${location.origin}${location.pathname}#evento/${ev.id}`;
+  const text = `${ev.name}\n${fmtRange(ev.start, ev.end)}\n${ev.city ? ev.city + " · " : ""}${ev.address || ""}\nConfirme presença no 6mm:`;
+  if (navigator.share) { try { await navigator.share({ title: ev.name, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
 }
 
 function awardModal(ev, participants, users) {

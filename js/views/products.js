@@ -1,7 +1,7 @@
 // Produtos de Lojistas e Armeiros: feed separado, lojas favoritas, avisos para quem favoritou
 import { db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, when, getUsers, userLink, safeUrl, ytEmbed } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed } from "../ui.js";
 import { notify, report } from "../data.js";
 
 const brl = v => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -43,7 +43,7 @@ export async function renderProducts(el, _, alive) {
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {
-      if (b.dataset.delprod) { if (!await confirmBox("Apagar este produto?", "Apagar")) return; await deleteDoc(doc(db, "products", b.dataset.delprod)); toast("Produto apagado."); }
+      if (b.dataset.delprod) { if (!await confirmBox("Apagar este produto?", "Apagar")) return; const gone = all.find(x => x.id === b.dataset.delprod); await deleteDoc(doc(db, "products", b.dataset.delprod)); dropMedia(gone?.media); toast("Produto apagado."); }
       if (b.dataset.repprod) { const [ref, tg] = b.dataset.repprod.split("/"); report("product", ref, tg); }
     } catch (err) { toast(errMsg(err)); }
   };

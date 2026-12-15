@@ -8,3 +8,6 @@ export const firebaseConfig = {
   messagingSenderId: "1038385123982",
   appId: "1:1038385123982:web:f9c2ebc353c334b3566fdf"
 };
+
+// Chave do site do reCAPTCHA v3 para o App Check (pública). Vazia = App Check desligado.
+export const appCheckKey = "";

@@ -1,10 +1,10 @@
 // Feed geral: publicar, reagir com emojis, comentar, compartilhar
 import {
   db, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot,
-  serverTimestamp, writeBatch, deleteField, increment, startAfter
+  serverTimestamp, writeBatch, deleteField, increment, startAfter, Timestamp
 } from "../fb.js";
 import { S, track } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 import { encodeMentions, richText } from "../mention.js";
 
@@ -109,7 +109,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         if (!await confirmBox("Apagar esta publicação?", "Apagar")) return;
         const p = find(d.delpost);
         await deleteDoc(doc(db, "posts", d.delpost));
-        if (p?.author === me()) for (const m of p.media || []) deleteDoc(doc(db, "media", m)).catch(() => { });
+        if (p?.author === me() || S.admin) dropMedia(p?.media);
         posts = posts.filter(x => x.id !== d.delpost); onRemove?.(d.delpost); draw(); toast("Publicação apagada.");
         return;
       }
@@ -174,9 +174,29 @@ export async function createPost(text, files = [], shareOf = null) {
 }
 
 // ---------- tela do feed ----------
+// Destaque do próximo evento no topo do Feed (de preferência no estado da pessoa), com contagem regressiva
+async function nextEvent(box) {
+  const key = "6mm:next", now = Date.now();
+  let evs = null;
+  try { const c = JSON.parse(sessionStorage.getItem(key) || "null"); if (c && now - c.t < 30 * 60e3) evs = c.e; } catch { }
+  if (!evs) {
+    const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.now()), orderBy("start"), limit(8)));
+    evs = s.docs.map(d => { const e = d.data(); return { id: d.id, name: e.name, uf: e.uf || "", city: e.city || "", start: e.start.toMillis() }; });
+    try { sessionStorage.setItem(key, JSON.stringify({ t: now, e: evs })); } catch { }
+  }
+  evs = evs.filter(e => e.start > now);
+  const ev = evs.find(e => S.me.uf && e.uf === S.me.uf) || evs[0];
+  if (!ev || !box.isConnected) return;
+  const d = Math.ceil((new Date(ev.start).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const falta = d <= 0 ? "é hoje!" : d === 1 ? "é amanhã!" : `faltam ${d} dias`;
+  box.innerHTML = `<a class="card nextev" href="#evento/${esc(ev.id)}"><small>PRÓXIMO EVENTO${S.me.uf && ev.uf === S.me.uf ? " NO SEU ESTADO" : ""}</small>
+    <b>${esc(ev.name)}</b><span>${esc(fmtRange(ev.start))}${ev.city ? " · " + esc(ev.city) + (ev.uf && ev.uf !== "EX" && !ev.city.includes("/") ? "/" + esc(ev.uf) : "") : ""}</span><em>${falta}</em></a>`;
+}
+
 export async function renderFeed(el, _, alive) {
   let sort = "recentes", tf = "todos", pub = [], priv = [];
   el.innerHTML = `<div class="col">
+    <div id="nextev"></div>
     <form class="card" id="comp">
       <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
       <textarea name="t" data-mention rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento… Use @ para marcar alguém." aria-label="Nova publicação"></textarea>
@@ -187,6 +207,7 @@ export async function renderFeed(el, _, alive) {
     <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
+  nextEvent($("#nextev", el)).catch(() => { });
   // Feed em partes: 15 publicações ao vivo + "Carregar mais"
   const PAGE = 15, live = new Map();
   let older = [], noMore = false;

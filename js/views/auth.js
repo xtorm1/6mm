@@ -1,13 +1,13 @@
 // Login, cadastro (escolha do tipo de usuário) e edição de perfil
 import {
   auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, FacebookAuthProvider,
-  signInWithPopup, signInWithRedirect, signOut, sendPasswordResetEmail,
+  signInWithPopup, signInWithRedirect, signOut, sendPasswordResetEmail, sendEmailVerification,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl } from "../ui.js";
 import { enterApp } from "../app.js";
-import { ufOptions, regionOf, bindCityPicker } from "./calendar.js";
+import { ufOptions, regionOf, bindCityPicker } from "../geo.js";
 
 const AUTH_ERR = {
   "auth/invalid-credential": "E-mail ou senha incorretos.",
@@ -46,7 +46,7 @@ export function renderLogin(el) {
       e.preventDefault(); const f = e.target, b = f.querySelector(".pri"); b.disabled = true;
       try {
         if (mode === "in") await signInWithEmailAndPassword(auth, f.e.value.trim(), f.p.value);
-        else await createUserWithEmailAndPassword(auth, f.e.value.trim(), f.p.value);
+        else { const c = await createUserWithEmailAndPassword(auth, f.e.value.trim(), f.p.value); sendEmailVerification(c.user).catch(() => { }); }
       } catch (err) { toast(aerr(err)); b.disabled = false; }
     };
     $("#forgot", el)?.addEventListener("click", async () => {

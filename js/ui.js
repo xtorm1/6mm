@@ -1,5 +1,5 @@
 // Utilitários de interface, imagens e cache de usuários
-import { db, doc, getDoc, setDoc, collection, serverTimestamp } from "./fb.js";
+import { db, doc, getDoc, setDoc, deleteDoc, collection, serverTimestamp } from "./fb.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -39,7 +39,7 @@ export function toast(msg, ms = 3200) {
 }
 export const errMsg = e => {
   const c = e?.code || "";
-  if (c.includes("permission")) return "Sem permissão para essa ação.";
+  if (c.includes("permission")) return globalThis.__needsVerify?.() ? "Confirme seu e-mail primeiro (link enviado para sua caixa de entrada)." : "Sem permissão para essa ação.";
   if (c.includes("unavailable")) return "Sem conexão. Tente de novo.";
   if (c.includes("failed-precondition")) return "Falta criar um índice no Firestore (veja o guia, passo 6).";
   return e?.message || String(e);
@@ -115,7 +115,8 @@ export async function compress(file, max = 1080, target = 330000) {
     const c = document.createElement("canvas");
     c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
     c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-    out = c.toDataURL("image/jpeg", q);
+    out = c.toDataURL("image/webp", q); // WebP: ~30% menor; navegadores sem WebP caem no JPEG
+    if (!out.startsWith("data:image/webp")) out = c.toDataURL("image/jpeg", q);
     if (out.length <= target) break;
     if (q > 0.5) q -= 0.12; else size = Math.round(size * 0.8);
   }
@@ -123,6 +124,8 @@ export async function compress(file, max = 1080, target = 330000) {
   if (out.length > 900000) throw new Error("Imagem grande demais.");
   return out;
 }
+// apaga imagens que não são mais usadas (libera espaço no banco gratuito)
+export const dropMedia = ids => (ids || []).filter(Boolean).forEach(m => { deleteDoc(doc(db, "media", m)).catch(() => { }); cache.delete(m); });
 export async function saveMedia(file, owner, max = 1080) {
   const data = await compress(file, max, max <= 400 ? 60000 : 330000);
   const ref = doc(collection(db, "media"));

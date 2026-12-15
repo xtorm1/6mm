@@ -23,7 +23,7 @@ const TXT = {
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", evedit: "#eventos", product: "#produtos",
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evedit: "#evento/" + n.ref, product: "#produtos",
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 

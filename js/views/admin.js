@@ -4,7 +4,7 @@ import {
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, forgetUser } from "../ui.js";
-import { UF_NOMES, regionOf, norm, loadAllCities } from "./calendar.js";
+import { UF_NOMES, regionOf, norm, loadAllCities } from "../geo.js";
 
 const cnt = async q => { try { return (await getCountFromServer(q)).data().count; } catch { return null; } };
 
