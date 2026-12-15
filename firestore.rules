@@ -134,7 +134,8 @@ service cloud.firestore {
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
         && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
       allow update: if active() && (
-        (resource.data.author == uid() && onlyKeys(['text', 'visibility']))
+        (resource.data.author == uid() && onlyKeys(['text', 'visibility', 'media', 'tags', 'kind', 'edited'])
+          && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4)
         || (onlyKeys(['reactions']) && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()]))
         || (onlyKeys(['commentCount']) && (request.resource.data.commentCount == resource.data.commentCount + 1
                                           || request.resource.data.commentCount == resource.data.commentCount - 1)));

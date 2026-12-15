@@ -6,7 +6,7 @@ import {
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
-import { encodeMentions, richText, tagsOf, normTag } from "../mention.js";
+import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } from "../mention.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
@@ -33,8 +33,8 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${richText(c.text)} <small class="meta">${when(c.ts)}</small>
         ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`;
     return `<article class="card" data-id="${esc(p.id)}">
-      <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.visibility === "private" ? " · privado" : ""}</small>
-        ${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
+      <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
+        ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
       ${KINDS_POST[p.kind] || p.event ? `<p class="ptags">${KINDS_POST[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KINDS_POST[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
       ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
       ${pics(p.media)}
@@ -106,6 +106,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
       if (d.less) { open.delete(d.less); return draw(); }
       if (d.share) return share(find(d.share));
       if (d.rep) { const [k, ref, tg] = d.rep.split("/"); return report(k, ref, tg); }
+      if (d.editpost) { const p = find(d.editpost); if (p) editPost(p, np => { Object.assign(p, np); draw(); }); return; }
       if (d.delpost) {
         if (!await confirmBox("Apagar esta publicação?", "Apagar")) return;
         const p = find(d.delpost);
@@ -176,6 +177,41 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
   return ref.id;
+}
+
+// ---------- editar publicação: texto, tipo e fotos (tirar ou acrescentar, até 4) ----------
+function editPost(p, done) {
+  const old = p.media || [];
+  modal("Editar publicação", `<form>
+    <label>Texto<textarea name="t" rows="5" maxlength="3000" data-mention>${esc(plainText(p.text || ""))}</textarea></label>
+    <label>Tipo<select name="k"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}" ${k === p.kind ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
+    ${old.length ? `<p class="meta" style="margin:0 0 4px">Fotos: toque em <b>Tirar</b> nas que quiser remover.</p><div class="epics">${old.map(m => `<label class="epic">${img(m, "", "")}<span><input type="checkbox" name="rm" value="${esc(m)}"> Tirar</span></label>`).join("")}</div>` : ""}
+    <label>Acrescentar fotos (o total fica em até 4)<input type="file" name="f" accept="image/*" multiple></label>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div></form>`, (b, close) => {
+    const f = b.querySelector("form");
+    seedMentions(f.t, p.text || "");
+    f.onsubmit = async e => {
+      e.preventDefault(); const btn = f.querySelector(".pri");
+      const rm = new Set([...f.querySelectorAll('[name="rm"]:checked')].map(x => x.value));
+      const keep = old.filter(m => !rm.has(m)), add = [...f.f.files];
+      if (keep.length + add.length > 4) return toast(`Ficariam ${keep.length + add.length} fotos. O limite é 4.`);
+      const raw = f.t.value.trim();
+      if (!raw && !keep.length && !add.length) return toast("A publicação não pode ficar vazia. Se quiser, apague-a.");
+      btn.disabled = true; btn.textContent = "Salvando…";
+      try {
+        const media = [...keep];
+        for (const x of add) media.push(await saveMedia(x, S.user.uid));
+        const before = new Set([...String(p.text || "").matchAll(/\]\(([A-Za-z0-9]{6,64})\)/g)].map(x => x[1]));
+        const { text, ids } = encodeMentions(f.t, raw);
+        const np = { text, tags: tagsOf(text), media, kind: KINDS_POST[f.k.value] ? f.k.value : deleteField(), edited: serverTimestamp() };
+        await updateDoc(doc(db, "posts", p.id), np);
+        dropMedia([...rm]);
+        ids.filter(u => !before.has(u) && u !== S.user.uid).forEach(u => notify(u, "mention_post", p.id, ""));
+        close(); toast("Publicação atualizada!");
+        done({ text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true });
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Salvar"; }
+    };
+  });
 }
 
 // ---------- página de uma hashtag (#tag/nome) ----------

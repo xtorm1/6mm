@@ -45,6 +45,12 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && box) hide(
 document.addEventListener("mousedown", e => { const b = e.target.closest?.(".mbox button"); if (b) { e.preventDefault(); pick(b); } else if (box && !e.target.closest?.(".mbox")) hide(); });
 document.addEventListener("click", e => { const b = e.target.closest?.(".mbox button"); if (b) pick(b); });
 
+// edição: as menções que já estavam no texto continuam valendo se o "@Nome" for mantido
+export function seedMentions(t, text) {
+  const m = new Map();
+  for (const x of String(text || "").matchAll(/@\[([^\]\n]{1,60})\]\(([A-Za-z0-9]{6,64})\)/g)) m.set(x[1], x[2]);
+  picked.set(t, m);
+}
 // troca "@Nome" escolhido na lista pelo código da menção; devolve o texto e quem foi marcado
 export function encodeMentions(t, text) {
   const ids = new Set(), map = picked.get(t);

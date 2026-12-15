@@ -379,3 +379,4 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .gact{display:flex;gap:6px;margin-top:6px}.gact button{padding:6px 10px;font-size:13px}
 .ficha .phead{position:relative}.pshare{position:absolute;right:14px;top:56px;width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mute);box-shadow:none;text-shadow:none}
 .pshare:hover{color:var(--acc);border-color:var(--acc)}
+.epics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.epic{margin:0;display:grid;gap:4px;font-size:13px}.epic img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}.epic span{display:flex;align-items:center;gap:4px}.epic input{width:auto}
