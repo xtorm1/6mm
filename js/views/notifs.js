@@ -17,12 +17,13 @@ const TXT = {
   chancela_ok: n => `aprovou sua chancela: ${KINDS[n.text] || n.text}`,
   award: n => `outorgou a você: ${n.text}`,
   rsvp: n => `confirmou presença em ${n.text}`,
+  evedit: n => `alterou o evento ${n.text} (confira data e local)`,
   product: n => `publicou um produto: ${n.text}`,
   fav: () => "favoritou sua loja",
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", product: "#produtos",
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#eventos", evedit: "#eventos", product: "#produtos",
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 

@@ -1,9 +1,9 @@
 // Eventos: criados só por Equipes e Associações, confirmação de presença e medalhas de destaque
 import {
-  db, doc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp
+  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { openCalendar, ufOptions, UF_NOMES } from "./calendar.js";
@@ -31,6 +31,7 @@ export async function renderEvents(el, _, alive) {
       ${rs.length ? `<div class="row" style="justify-content:flex-start;gap:4px">${rs.slice(0, 16).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</div>` : ""}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
+        ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
       </div></article>`;
@@ -59,7 +60,7 @@ export async function renderEvents(el, _, alive) {
   };
   listen();
   $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
-  $("#ne", el)?.addEventListener("click", newEvent);
+  $("#ne", el)?.addEventListener("click", () => eventForm());
   $("#cal", el).addEventListener("click", openCalendar);
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -72,44 +73,66 @@ export async function renderEvents(el, _, alive) {
         await loadRsvps(); draw();
       }
       if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; await deleteDoc(doc(db, "events", b.dataset.del)); toast("Evento apagado."); }
+      if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
       if (b.dataset.rep) { const [ref, tg] = b.dataset.rep.split("/"); report("event", ref, tg); }
       if (b.dataset.award) awardModal(evs.find(x => x.id === b.dataset.award), rsvps[b.dataset.award] || [], users);
     } catch (err) { toast(errMsg(err)); }
   };
 }
 
-function newEvent() {
-  modal("Novo evento", `<form>
-    <label>Nome do evento<input name="n" required maxlength="120"></label>
-    <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required></textarea></label>
-    <label>Local (endereço)<input name="a" required maxlength="200"></label>
-    <label>Estado<select name="uf" required>${ufOptions("")}</select></label>
-    <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…"></label>
-    <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required></label><label style="flex:1;margin:0">Hora<input name="hr" type="time" required></label></div></fieldset>
-    <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date"></label><label style="flex:1;margin:0">Hora<input name="hr2" type="time"></label></div></fieldset>
-    <label>Capa: imagem 1<input name="c1" type="file" accept="image/*" required></label>
-    <label>Capa: imagem 2<input name="c2" type="file" accept="image/*"></label>
-    <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300"></label>
-    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Criar evento</button></div></form>`, (b, close) => {
+const pad = n => String(n).padStart(2, "0");
+const dIn = d => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "";
+const hIn = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
+
+// Formulário único: cria evento novo ou edita um existente (só o autor ou o admin)
+function eventForm(ev = null, going = []) {
+  const ed = !!ev, st = ed ? toDate(ev.start) : null, en = ed ? toDate(ev.end) : null;
+  const old = ed ? (ev.covers || []).filter(Boolean) : [];
+  const v = k => esc(ed ? ev[k] || "" : "");
+  modal(ed ? "Editar evento" : "Novo evento", `<form>
+    <label>Nome do evento<input name="n" required maxlength="120" value="${v("name")}"></label>
+    <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
+    <label>Local (endereço)<input name="a" required maxlength="200" value="${v("address")}"></label>
+    <label>Estado<select name="uf" required>${ufOptions(ed ? ev.uf || "" : "")}</select></label>
+    <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…" value="${v("maps")}"></label>
+    <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required value="${dIn(st)}"></label><label style="flex:1;margin:0">Hora<input name="hr" type="time" required value="${hIn(st)}"></label></div></fieldset>
+    <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date" value="${dIn(en)}"></label><label style="flex:1;margin:0">Hora<input name="hr2" type="time" value="${hIn(en)}"></label></div>${ed && en ? '<label class="row" style="justify-content:flex-start;margin:6px 0 0"><input type="checkbox" name="noend" style="width:auto"> Remover o término (evento de um dia só)</label>' : ""}</fieldset>
+    ${ed && old.length ? `<p class="meta" style="margin-bottom:4px">Capas atuais (envie uma imagem nova só se quiser trocar):</p><div class="covers ${old.length === 1 ? "one" : ""}">${old.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
+    <label>Capa: imagem 1${ed ? " (trocar, opcional)" : ""}<input name="c1" type="file" accept="image/*" ${ed ? "" : "required"}></label>
+    <label>Capa: imagem 2${ed ? " (trocar ou adicionar, opcional)" : ""}<input name="c2" type="file" accept="image/*"></label>
+    ${ed && old[1] ? '<label class="row" style="justify-content:flex-start"><input type="checkbox" name="rm2" style="width:auto"> Remover a imagem 2</label>' : ""}
+    <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" value="${v("video")}"></label>
+    ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     b.querySelector("form").onsubmit = async e => {
-      e.preventDefault(); const f = e.target, btn = f.querySelector(".pri");
+      e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent;
       const start = new Date(`${f.dt.value}T${f.hr.value}`);
       if (isNaN(start)) return toast("Data ou hora inválida.");
       let end = null;
-      if (f.dt2.value || f.hr2.value) {
+      if (!f.noend?.checked && (f.dt2.value || f.hr2.value)) {
         end = new Date(`${f.dt2.value || f.dt.value}T${f.hr2.value || "23:59"}`);
         if (isNaN(end) || end <= start) return toast("O término precisa ser depois do início.");
       }
-      btn.disabled = true; btn.textContent = "Criando…";
+      btn.disabled = true; btn.textContent = ed ? "Salvando…" : "Criando…";
       try {
-        const covers = [];
-        for (const file of [f.c1.files[0], f.c2.files[0]].filter(Boolean)) covers.push(await saveMedia(file, S.user.uid, 1280));
-        await addDoc(collection(db, "events"), {
-          author: S.user.uid, name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, maps: safeUrl(f.m.value),
-          start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers, video: safeUrl(f.v.value), ts: serverTimestamp()
-        });
-        close(); toast("Evento criado!");
-      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Criar evento"; }
+        const owner = ed ? ev.author : S.user.uid;
+        const covers = [...old];
+        if (f.rm2?.checked) covers.splice(1);
+        if (f.c1.files[0]) covers[0] = await saveMedia(f.c1.files[0], S.user.uid, 1280);
+        if (f.c2.files[0]) covers[covers.length ? 1 : 0] = await saveMedia(f.c2.files[0], S.user.uid, 1280);
+        const data = {
+          name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, maps: safeUrl(f.m.value),
+          start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value)
+        };
+        if (ed) {
+          await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
+          if (f.warn?.checked) going.forEach(u => notify(u, "evedit", ev.id, data.name));
+          close(); toast("Evento atualizado!");
+        } else {
+          await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
+          close(); toast("Evento criado!");
+        }
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };
   });
 }
