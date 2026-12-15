@@ -1,6 +1,6 @@
 // 6mm — A Rede Social do Airsoft: inicialização, login e navegação
 import {
-  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp
+  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
 } from "./fb.js";
 import { S } from "./state.js";
 import { $, esc, errMsg, hydrate, toast } from "./ui.js";
@@ -137,9 +137,37 @@ export function enterApp(me) {
   try { localStorage.setItem("6mm:volta", "1"); } catch { }
   if (S.admin) refreshHome().catch(() => { });
   vespera().catch(() => { });
+  if (!S.me.handle) autoHandle().catch(() => { });
   drawVerify();
   stopGlobal(); startGlobal();
   if (!location.hash) location.hash = "#feed"; else route();
+}
+
+// link curto automático: cria o @ uma única vez, a partir do codinome (ou do nome); depois só muda se a pessoa trocar
+async function autoHandle() {
+  const me = S.user.uid;
+  let base = String(S.me.callsign || S.me.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16);
+  if (base.length < 3) base = (base + "operador").slice(0, 16);
+  const tries = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(n => base + n), base + Math.floor(100 + Math.random() * 900)];
+  for (const h of tries) {
+    const x = await getDoc(doc(db, "handles", h));
+    if (x.exists()) continue;
+    try {
+      const b = writeBatch(db);
+      b.set(doc(db, "handles", h), { uid: me, ts: serverTimestamp() });
+      b.update(doc(db, "users", me), { handle: h });
+      await b.commit();
+    } catch { continue; } // alguém pegou o mesmo nome ao mesmo tempo: tenta o próximo
+    S.me.handle = h;
+    // aviso único: mostra o link criado e oferece trocar
+    const box = document.createElement("div");
+    box.className = "wrap card hnote";
+    box.innerHTML = `🔗 Criamos seu link curto: <b>xtorm1.github.io/6mm/#@${esc(h)}</b>. Use o ícone de compartilhar no seu perfil para divulgar.
+      <div class="row" style="justify-content:flex-start;margin:8px 0 0"><a class="ghost" href="#editar" data-hn>Trocar o @</a><button class="pri" data-hn>OK</button></div>`;
+    box.addEventListener("click", e => { if (e.target.closest("[data-hn]")) box.remove(); });
+    view.before(box);
+    return;
+  }
 }
 
 // aviso de véspera: jogo confirmado que começa hoje ou amanhã (aparece no topo ao abrir o app)
@@ -180,7 +208,7 @@ if (!configured) {
   view.innerHTML = `<div class="card col"><h2>Falta configurar o Firebase</h2><p>Abra o arquivo <b>js/firebase-config.js</b> e cole a configuração do seu projeto Firebase. O passo a passo está no README.</p></div>`;
 } else {
   onAuthStateChanged(auth, async user => {
-    stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove(); $("#eve")?.remove();
+    stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove(); $("#eve")?.remove(); document.querySelector(".hnote")?.remove();
     if (!user) { nav.hidden = true; renderLogin(view); return; }
     view.innerHTML = '<p class="meta">Entrando…</p>';
     try {

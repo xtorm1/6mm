@@ -413,3 +413,5 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .fpanel{background:rgba(0,0,0,.45);border-radius:12px;padding:10px;margin:-2px 0 12px}
 .fpanel small{display:block;color:#f1ecdc;opacity:.85;margin:0 0 4px;font-weight:600}
 .fpanel .chips{flex-wrap:wrap;overflow:visible;margin:0 0 8px}
+.hnote{margin:14px 0 0;background:#f1ecdc;color:#1b1e14;border-left:5px solid var(--acc);text-shadow:none;word-break:break-word}
+.hnote .ghost{display:inline-grid;place-items:center;text-decoration:none;background:#fff;color:#1b1e14}
