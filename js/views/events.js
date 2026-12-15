@@ -6,11 +6,12 @@ import { S, track, isType } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
+import { openCalendar, ufOptions, UF_NOMES } from "./calendar.js";
 
 export async function renderEvents(el, _, alive) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações.</p></div>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div>
+  el.innerHTML = `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
@@ -20,7 +21,7 @@ export async function renderEvents(el, _, alive) {
     const past = ev.start?.toMillis?.() < Date.now();
     return `<article class="card ev">
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
-      <span class="datebox">${esc(fmtFull(ev.start))}</span>
+      <span class="datebox">${esc(fmtFull(ev.start))}</span>${ev.uf ? ` <span class="chip">${esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
@@ -57,6 +58,7 @@ export async function renderEvents(el, _, alive) {
   listen();
   $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
   $("#ne", el)?.addEventListener("click", newEvent);
+  $("#cal", el).addEventListener("click", openCalendar);
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     const me = S.user.uid;
@@ -79,6 +81,7 @@ function newEvent() {
     <label>Nome do evento<input name="n" required maxlength="120"></label>
     <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required></textarea></label>
     <label>Local (endereço)<input name="a" required maxlength="200"></label>
+    <label>Estado<select name="uf" required>${ufOptions("")}</select></label>
     <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…"></label>
     <div class="row" style="justify-content:stretch"><label style="flex:1">Data<input name="dt" type="date" required></label><label style="flex:1">Hora<input name="hr" type="time" required></label></div>
     <label>Capa: imagem 1<input name="c1" type="file" accept="image/*" required></label>
@@ -94,7 +97,7 @@ function newEvent() {
         const covers = [];
         for (const file of [f.c1.files[0], f.c2.files[0]].filter(Boolean)) covers.push(await saveMedia(file, S.user.uid, 1280));
         await addDoc(collection(db, "events"), {
-          author: S.user.uid, name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), maps: safeUrl(f.m.value),
+          author: S.user.uid, name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, maps: safeUrl(f.m.value),
           start: Timestamp.fromDate(start), covers, video: safeUrl(f.v.value), ts: serverTimestamp()
         });
         close(); toast("Evento criado!");

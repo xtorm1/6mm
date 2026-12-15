@@ -226,3 +226,18 @@ main .ghost.on{border-color:var(--ol)}
 .mbox button:last-child{border-bottom:0}
 .mbox .av{width:32px;height:32px;font-size:13px}
 a.mention{color:var(--acc)!important;font-weight:700;text-decoration:none}
+
+/* calendário de eventos */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+.calhead b{text-transform:capitalize;font:700 20px "Barlow Condensed",sans-serif}
+.calhead .ghost{min-width:44px;font-size:22px;padding:0}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cwd{text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
+.cday{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;padding:0}
+.cday:disabled{opacity:.45;cursor:default}
+.cday.has{background:var(--ol);color:#f1ecdc;border-color:var(--ol);opacity:1}
+.cday.today{outline:2px solid var(--acc);outline-offset:-2px}
+.cday.sel{background:var(--acc);color:#1b1e14;border-color:var(--acc)}
+.cday i{position:absolute;top:2px;right:4px;font-style:normal;font-size:10px;font-weight:700}
+.calev{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line)}
+.calev .datebox{align-self:flex-start;font-size:13px}

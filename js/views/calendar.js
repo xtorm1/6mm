@@ -1,0 +1,75 @@
+// Calendário de eventos: visão por mês, com filtro geral / por região / por estado
+import { db, collection, query, where, orderBy, getDocs, Timestamp } from "../fb.js";
+import { $, esc, modal, getUsers, toDate } from "../ui.js";
+
+export const UFS = {
+  "Norte": ["AC", "AM", "AP", "PA", "RO", "RR", "TO"],
+  "Nordeste": ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"],
+  "Centro-Oeste": ["DF", "GO", "MS", "MT"],
+  "Sudeste": ["ES", "MG", "RJ", "SP"],
+  "Sul": ["PR", "RS", "SC"]
+};
+export const UF_NOMES = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins", EX: "Fora do Brasil"
+};
+export const ufOptions = sel => `<option value="">Escolha…</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}" ${u === sel ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}<option value="EX" ${sel === "EX" ? "selected" : ""}>Fora do Brasil</option>`;
+const regiaoDe = uf => Object.keys(UFS).find(r => UFS[r].includes(uf)) || (uf === "EX" ? "Exterior" : "");
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export function openCalendar() {
+  const hoje = new Date();
+  let ano = hoje.getFullYear(), mes = hoje.getMonth(), escopo = "geral", uf = "", dia = null, evs = [], users = {};
+  modal("Calendário de eventos", `
+    <div class="chips" id="cr">${["Geral", ...Object.keys(UFS), "Exterior"].map((r, i) => `<button data-r="${r === "Geral" ? "geral" : r}" class="${i ? "" : "on"}">${r}</button>`).join("")}</div>
+    <label style="margin-bottom:8px">Estado<select id="cuf"><option value="">Todos os estados</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}">${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    <div class="calhead"><button class="ghost" id="cprev" aria-label="Mês anterior">‹</button><b id="cmes"></b><button class="ghost" id="cnext" aria-label="Próximo mês">›</button></div>
+    <div class="calgrid" id="cgrid"></div>
+    <div id="cday"></div>`, b => {
+    const filtrados = () => evs.filter(e => {
+      if (uf) return e.uf === uf;
+      if (escopo === "geral") return true;
+      if (escopo === "Exterior") return e.uf === "EX";
+      return UFS[escopo]?.includes(e.uf);
+    });
+    const draw = () => {
+      $("#cmes", b).textContent = `${MESES[mes]} de ${ano}`;
+      const list = filtrados(), porDia = {};
+      list.forEach(e => { const d = toDate(e.start); if (d) (porDia[d.getDate()] ||= []).push(e); });
+      const first = new Date(ano, mes, 1).getDay(), dias = new Date(ano, mes + 1, 0).getDate();
+      const isHoje = d => d === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
+      let cells = ["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<span class="cwd">${x}</span>`).join("");
+      cells += "<span></span>".repeat(first);
+      for (let d = 1; d <= dias; d++) {
+        const n = porDia[d]?.length || 0;
+        cells += `<button class="cday ${n ? "has" : ""} ${isHoje(d) ? "today" : ""} ${dia === d ? "sel" : ""}" data-d="${d}" ${n ? "" : "disabled"} aria-label="${d} de ${MESES[mes]}${n ? `, ${n} evento(s)` : ""}">${d}${n ? `<i>${n}</i>` : ""}</button>`;
+      }
+      $("#cgrid", b).innerHTML = cells;
+      const sel = dia ? (porDia[dia] || []) : list;
+      $("#cday", b).innerHTML = `<h3 class="sub" style="color:var(--ink);text-shadow:none">${dia ? `Eventos em ${dia} de ${MESES[mes]}` : `Eventos em ${MESES[mes]} (${list.length})`}</h3>` +
+        (sel.length ? sel.sort((x, y) => toDate(x.start) - toDate(y.start)).map(e => {
+          const d = toDate(e.start);
+          return `<div class="calev"><span class="datebox">${d.getDate()}/${String(d.getMonth() + 1).padStart(2, "0")} · ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+            <b>${esc(e.name)}</b><small class="meta">${esc(users[e.author]?.name || "")}${e.uf ? ` · ${esc(UF_NOMES[e.uf] || e.uf)}` : ""}${e.address ? ` · ${esc(e.address)}` : ""}</small></div>`;
+        }).join("") : '<p class="meta">Nenhum evento com esse filtro.</p>');
+    };
+    const load = async () => {
+      $("#cgrid", b).innerHTML = '<p class="meta">Carregando…</p>';
+      const ini = Timestamp.fromDate(new Date(ano, mes, 1)), fim = Timestamp.fromDate(new Date(ano, mes + 1, 1));
+      try {
+        const s = await getDocs(query(collection(db, "events"), where("start", ">=", ini), where("start", "<", fim), orderBy("start")));
+        evs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        Object.assign(users, await getUsers(evs.map(e => e.author)));
+      } catch { evs = []; }
+      draw();
+    };
+    $("#cr", b).onclick = e => { const x = e.target.closest("button"); if (!x) return; escopo = x.dataset.r; uf = ""; $("#cuf", b).value = ""; dia = null; b.querySelectorAll("#cr button").forEach(y => y.classList.toggle("on", y === x)); draw(); };
+    $("#cuf", b).onchange = e => { uf = e.target.value; dia = null; if (uf) { const r = regiaoDe(uf); b.querySelectorAll("#cr button").forEach(y => y.classList.toggle("on", y.dataset.r === r)); } draw(); };
+    $("#cprev", b).onclick = () => { mes--; if (mes < 0) { mes = 11; ano--; } dia = null; load(); };
+    $("#cnext", b).onclick = () => { mes++; if (mes > 11) { mes = 0; ano++; } dia = null; load(); };
+    $("#cgrid", b).onclick = e => { const x = e.target.closest(".cday"); if (!x || x.disabled) return; const d = +x.dataset.d; dia = dia === d ? null : d; draw(); };
+    load();
+  });
+}
