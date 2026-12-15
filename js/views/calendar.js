@@ -25,13 +25,14 @@ export function bindCityPicker(form, keep = "") {
   const fill = async (k = "") => {
     const uf = form.elements.uf.value;
     if (uf === "EX") { w.innerHTML = `<input name="mun" required maxlength="80" placeholder="Cidade e país (ex.: Lisboa, Portugal)" value="${esc(k)}">`; return; }
-    if (!uf) { w.innerHTML = '<select name="mun" required disabled><option value="">Escolha o estado primeiro</option></select>'; return; }
+    const req = form.elements.uf.required ? "required" : "";
+    if (!uf) { w.innerHTML = '<select name="mun" disabled><option value="">Escolha o estado primeiro</option></select>'; return; }
     w.innerHTML = '<select name="mun" required disabled><option value="">Carregando cidades…</option></select>';
     try {
       const l = await loadCities(uf);
       if (form.elements.uf.value !== uf) return;
       if (k && !l.includes(k)) l.unshift(k);
-      w.innerHTML = `<select name="mun" required><option value="">Escolha a cidade…</option>${l.map(c => `<option ${c === k ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+      w.innerHTML = `<select name="mun" ${req ? "required" : ""}><option value="">Escolha a cidade…</option>${l.map(c => `<option ${c === k ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
     } catch { w.innerHTML = `<input name="mun" required maxlength="80" placeholder="Digite a cidade" value="${esc(k)}">`; }
   };
   form.elements.uf.addEventListener("change", () => fill());

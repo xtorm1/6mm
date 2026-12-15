@@ -69,17 +69,19 @@ export function renderLogin(el) {
 
 // ---------- formulário de perfil (cadastro e edição) ----------
 const cb = (name, list, sel = []) => `<div class="checks">${list.map(v => `<label><input type="checkbox" name="${name}" value="${esc(v)}" ${sel.includes(v) ? "checked" : ""}>${esc(v)}</label>`).join("")}</div>`;
+// Estado e cidade (IBGE) obrigatórios para Equipes, Associações e Lojistas; opcionais para os demais
+const LOC_REQ = ["equipe", "associacao", "lojista"];
 function profileFields(type, u = {}, d = {}) {
   const nameLbl = { operador: "Nome ou apelido (codinome)", equipe: "Nome da Equipe", associacao: "Nome da Associação", lojista: "Nome da loja", armeiro: "Nome (ou da oficina)" }[type];
   const photoLbl = { operador: "Foto de perfil (obrigatória)", equipe: "Logo da Equipe", associacao: "Logo da Associação", lojista: "Logotipo da loja", armeiro: "Logotipo ou foto" }[type];
   const soc = d.socials || {};
   let html = `<label>${nameLbl}<input name="name" required minlength="2" maxlength="60" value="${esc(u.name || "")}"></label>
     <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*" ${type === "operador" && !u.photo ? "required" : ""}></label>
-    ${type === "equipe" ? `<fieldset><legend>Localização da Equipe</legend>
-      <label>Estado<select name="uf" required>${ufOptions(u.uf || "")}</select></label>
+    <fieldset><legend>${LOC_REQ.includes(type) ? `Localização ${{ equipe: "da Equipe", associacao: "da Associação", lojista: "da loja" }[type]}` : "Localização (opcional)"}</legend>
+      <label>Estado<select name="uf" ${LOC_REQ.includes(type) ? "required" : ""}>${ufOptions(u.uf || "")}</select></label>
       <label>Cidade<span class="citw"></span></label>
-      <p class="meta" style="margin:4px 0 0">Equipe de fora do Brasil: escolha <b>Fora do Brasil</b> no fim da lista de estados.</p></fieldset>`
-    : `<label>Cidade e estado<input name="city" maxlength="80" placeholder="Ex.: Campo Grande, MS" value="${esc(u.city || "")}"></label>`}`;
+      ${u.city && !u.uf ? `<p class="meta" style="margin:4px 0 0">Antes estava: <b>${esc(u.city)}</b></p>` : ""}
+      <p class="meta" style="margin:4px 0 0">Fora do Brasil: escolha <b>Fora do Brasil</b> no fim da lista de estados.</p></fieldset>`;
   if (type === "operador") html += `
     <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
       <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
@@ -108,10 +110,12 @@ async function collect(f, type, prev = {}) {
   const val = n => (f.elements[n]?.value || "").trim();
   const card = { name: val("name"), city: val("city"), private: !!f.elements.private?.checked };
   card.searchName = card.name.toLowerCase();
-  if (type === "equipe") {
+  {
     const uf = val("uf"), mun = val("mun");
-    if (!uf || !mun) throw new Error("Escolha o estado e a cidade da Equipe.");
-    Object.assign(card, { uf, mun, region: regionOf(uf), city: uf === "EX" ? mun : `${mun}/${uf}` });
+    if (LOC_REQ.includes(type) && (!uf || !mun)) throw new Error("Escolha o estado e a cidade.");
+    if (uf && !mun) throw new Error("Escolha a cidade (ou deixe o estado em branco).");
+    if (uf) Object.assign(card, { uf, mun, region: regionOf(uf), city: uf === "EX" ? mun : `${mun}/${uf}` });
+    else Object.assign(card, { uf: "", mun: "", region: "", city: prev.uf ? "" : prev.city || "" }); // operador/armeiro sem localização: mantém o texto antigo
   }
   const file = f.elements.photo?.files?.[0];
   if (file) card.photo = await saveMedia(file, S.user.uid, 360); else if (prev.photo) card.photo = prev.photo;

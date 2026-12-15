@@ -10,7 +10,7 @@ export async function renderSearch(el, _, alive) {
     <div class="sec"><div><h2>Buscar</h2><p>Encontre equipes, operadores, associações, lojas e armeiros.</p></div></div>
     <input id="sq" type="search" placeholder="Digite o nome…" aria-label="Buscar pelo nome" autocomplete="off">
     <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <label id="locw" style="display:none;margin-top:10px">Localização das Equipes<select id="loc"><option value="">Todo o Brasil e exterior</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}<option value="r:Exterior">Exterior</option></optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}">${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    <label id="locw" style="margin-top:10px">Localização<select id="loc"><option value="">Todo o Brasil e exterior</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}<option value="r:Exterior">Exterior</option></optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}">${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select></label>
     <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
   const col = collection(db, "users");
   async function run() {
@@ -19,7 +19,7 @@ export async function renderSearch(el, _, alive) {
       let qq;
       if (q) qq = query(col, where("searchName", ">=", q), where("searchName", "<=", q + ""), orderBy("searchName"), limit(60));
       else if (tf === "armeiro") qq = null; // armeiros: perfis de Armeiro + Operadores que também são armeiros
-      else if (tf === "equipe" && loc) qq = query(col, where("type", "==", "equipe"), where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2)), limit(100));
+      else if (loc && tf !== "armeiro") qq = query(col, ...(tf !== "todos" ? [where("type", "==", tf)] : []), where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2)), limit(100));
       else if (tf !== "todos") qq = query(col, where("type", "==", tf), limit(60));
       else qq = query(col, orderBy("createdAt", "desc"), limit(60));
       let docs;
@@ -32,13 +32,13 @@ export async function renderSearch(el, _, alive) {
       let list = docs.map(d => ({ id: d.id, ...d.data() }));
       if (tf === "armeiro") list = list.filter(u => u.type === "armeiro" || u.armeiro);
       else if (tf !== "todos") list = list.filter(u => u.type === tf);
-      if (tf === "equipe" && loc) list = list.filter(u => loc[0] === "r" ? u.region === loc.slice(2) : u.uf === loc.slice(2));
+      if (loc) list = list.filter(u => loc[0] === "r" ? u.region === loc.slice(2) : u.uf === loc.slice(2));
       box.innerHTML = list.length ? list.map(u => `<div>${userLink(u)}${u.id === S.user.uid ? '<small class="chip o" style="margin:4px 0 0 52px">você</small>' : ""}${u.city ? `<small class="meta" style="display:block;margin:4px 0 0 52px">${esc(u.city)}</small>` : ""}</div>`).join("")
         : `<div class="empty"><h3>Ninguém encontrado</h3><p>${q ? "Confira o nome ou digite só o começo dele." : "Ainda não há perfis desse tipo."}</p></div>`;
     } catch (e) { if (alive() && my === seq) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
   }
   $("#sq", el).addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); clearTimeout(timer); timer = setTimeout(run, 300); });
-  $("#st", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $("#locw", el).style.display = tf === "equipe" ? "block" : "none"; el.querySelectorAll("#st button").forEach(x => x.classList.toggle("on", x === b)); run(); };
+  $("#st", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; el.querySelectorAll("#st button").forEach(x => x.classList.toggle("on", x === b)); run(); };
   $("#loc", el).onchange = e => { loc = e.target.value; run(); };
   run();
 }
