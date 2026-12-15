@@ -3,7 +3,8 @@ import {
   db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, getCountFromServer, serverTimestamp, writeBatch, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS } from "../ui.js";
+import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, forgetUser } from "../ui.js";
+import { UF_NOMES, regionOf, norm, loadAllCities } from "./calendar.js";
 
 const cnt = async q => { try { return (await getCountFromServer(q)).data().count; } catch { return null; } };
 
@@ -28,6 +29,8 @@ export async function renderAdmin(el, _, alive) {
   el.innerHTML = `<div class="sec"><div><h2>Administração</h2><p>Estatísticas do app, denúncias e moderação de perfis.</p></div></div>
     <div class="kpis" id="k"><p class="meta">Calculando…</p></div>
     <div class="card"><h3 class="sub" style="margin-top:0">Perfis por tipo</h3><div class="bars" id="bt"></div></div>
+    <h3 class="sub">Localização das Equipes</h3>
+    <div class="card" id="locfix"><p class="meta" style="margin-top:0">Enquadra as Equipes cadastradas antes no padrão Estado › Cidade (IBGE). O app sugere pela cidade que cada equipe digitou; você confere e aplica.</p><button class="pri" id="locscan">Verificar Equipes</button></div>
     <h3 class="sub">Denúncias</h3><div class="card" id="rp"><p class="meta">Carregando…</p></div>
     <h3 class="sub">Perfis</h3>
     <form id="sf" class="cf" style="margin-bottom:10px"><input name="q" placeholder="Buscar pelo nome (início)…" aria-label="Buscar perfil"><button class="pri">Buscar</button></form>
@@ -72,9 +75,60 @@ export async function renderAdmin(el, _, alive) {
     e.preventDefault(); const t = e.target.q.value.trim().toLowerCase();
     drawUsers(t ? query(col("users"), where("searchName", ">=", t), where("searchName", "<=", t + ""), orderBy("searchName"), limit(50)) : query(col("users"), orderBy("createdAt", "desc"), limit(50))).catch(err => toast(errMsg(err)));
   };
+  $("#locscan", el).onclick = () => fixTeamLocations($("#locfix", el)).catch(err => toast(errMsg(err)));
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.done) { try { await deleteDoc(doc(db, "reports", b.dataset.done)); loadReports(); } catch (err) { toast(errMsg(err)); } }
     if (b.dataset.del && b.dataset.del !== S.user.uid) { if (await adminDeleteProfile(b.dataset.del)) b.closest("tr").remove(); }
+  };
+}
+
+// Sugere estado e cidade para Equipes antigas a partir do texto livre "Cidade e estado"
+function guessLocation(text, all, byUf) {
+  const t = " " + norm(text) + " ";
+  if (!t.trim()) return null;
+  // estado: sigla (ex.: "MS") ou nome por extenso (ex.: "Mato Grosso do Sul")
+  let uf = "";
+  const names = Object.entries(UF_NOMES).filter(([k]) => k !== "EX").sort((a, b) => b[1].length - a[1].length);
+  for (const [k, n] of names) if (t.includes(" " + norm(n) + " ")) { uf = k; break; }
+  if (!uf) { const m = String(text).toUpperCase().match(/(?:^|[^A-Z])([A-Z]{2})(?:[^A-Z]|$)/g) || []; for (const x of m.reverse()) { const k = x.replace(/[^A-Z]/g, ""); if (byUf[k]) { uf = k; break; } } }
+  const pool = uf ? byUf[uf] : all;
+  const hits = pool.filter(c => t.includes(" " + c.key + " "));
+  if (!hits.length) return null;
+  const best = Math.max(...hits.map(h => h.key.length));
+  const top = hits.filter(h => h.key.length === best);
+  return top.length === 1 ? top[0] : null; // ambíguo (mesmo nome em vários estados): fica para ajuste manual
+}
+
+async function fixTeamLocations(box) {
+  box.innerHTML = '<p class="meta">Carregando Equipes e lista de municípios do IBGE…</p>';
+  const [ts, list] = await Promise.all([getDocs(query(collection(db, "users"), where("type", "==", "equipe"), limit(1000))), loadAllCities()]);
+  const all = list.map(c => ({ ...c, key: norm(c.n) })), byUf = {};
+  all.forEach(c => (byUf[c.uf] ||= []).push(c));
+  const teams = ts.docs.map(d => ({ id: d.id, ...d.data() }));
+  const ok = teams.filter(t => t.uf), todo = teams.filter(t => !t.uf);
+  const sug = todo.map(t => ({ t, g: guessLocation(t.city, all, byUf) }));
+  const found = sug.filter(x => x.g), miss = sug.filter(x => !x.g);
+  box.innerHTML = `<p class="meta" style="margin-top:0"><b>${teams.length}</b> equipes · <b>${ok.length}</b> já no padrão · <b>${found.length}</b> com sugestão · <b>${miss.length}</b> para ajustar à mão</p>
+    ${found.length ? `<table><thead><tr><th></th><th>Equipe</th><th>Digitado</th><th>Fica</th></tr></thead><tbody>${found.map(({ t, g }) => `<tr><td><input type="checkbox" data-fix="${esc(t.id)}" checked style="width:auto"></td><td>${esc(t.name)}</td><td class="meta">${esc(t.city || "")}</td><td><b>${esc(g.n)}/${esc(g.uf)}</b><br><small class="meta">${esc(regionOf(g.uf))}</small></td></tr>`).join("")}</tbody></table>
+    <div class="row"><button class="pri" id="locapply">Aplicar nas marcadas</button></div>` : ""}
+    ${miss.length ? `<h4>Ajustar à mão</h4><p class="meta">Sem cidade, cidade não encontrada, nome repetido em mais de um estado ou equipe do exterior. Abra a edição e escolha estado e cidade (ou <b>Fora do Brasil</b>).</p><table><tbody>${miss.map(({ t }) => `<tr><td>${esc(t.name)}</td><td class="meta">${esc(t.city || "(vazio)")}</td><td><a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#editar/${esc(t.id)}">Editar</a></td></tr>`).join("")}</tbody></table>` : ""}
+    ${!todo.length ? '<p>Todas as Equipes já estão no padrão. ✓</p>' : ""}`;
+  const ap = box.querySelector("#locapply");
+  if (ap) ap.onclick = async () => {
+    const ids = [...box.querySelectorAll("[data-fix]:checked")].map(i => i.dataset.fix);
+    if (!ids.length) return toast("Marque pelo menos uma equipe.");
+    ap.disabled = true; ap.textContent = "Aplicando…";
+    try {
+      const bt = writeBatch(db);
+      for (const id of ids) {
+        const g = found.find(x => x.t.id === id).g;
+        bt.set(doc(db, "users", id), { uf: g.uf, mun: g.n, region: regionOf(g.uf), city: `${g.n}/${g.uf}` }, { merge: true });
+        forgetUser(id);
+      }
+      await bt.commit();
+      toast(`${ids.length} equipe(s) atualizada(s).`);
+      fixTeamLocations(box);
+    } catch (err) { toast(errMsg(err)); ap.disabled = false; ap.textContent = "Aplicar nas marcadas"; }
   };
 }

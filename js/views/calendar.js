@@ -15,6 +15,36 @@ export const UF_NOMES = {
   PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
   SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins", EX: "Fora do Brasil"
 };
+export const regionOf = uf => uf === "EX" ? "Exterior" : Object.keys(UFS).find(r => UFS[r].includes(uf)) || "";
+export const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// Liga o par Estado › Cidade de um formulário (select name="uf" e <span class="citw"> para a cidade)
+export function bindCityPicker(form, keep = "") {
+  const w = form.querySelector(".citw");
+  if (!w || !form.elements.uf) return;
+  const fill = async (k = "") => {
+    const uf = form.elements.uf.value;
+    if (uf === "EX") { w.innerHTML = `<input name="mun" required maxlength="80" placeholder="Cidade e país (ex.: Lisboa, Portugal)" value="${esc(k)}">`; return; }
+    if (!uf) { w.innerHTML = '<select name="mun" required disabled><option value="">Escolha o estado primeiro</option></select>'; return; }
+    w.innerHTML = '<select name="mun" required disabled><option value="">Carregando cidades…</option></select>';
+    try {
+      const l = await loadCities(uf);
+      if (form.elements.uf.value !== uf) return;
+      if (k && !l.includes(k)) l.unshift(k);
+      w.innerHTML = `<select name="mun" required><option value="">Escolha a cidade…</option>${l.map(c => `<option ${c === k ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+    } catch { w.innerHTML = `<input name="mun" required maxlength="80" placeholder="Digite a cidade" value="${esc(k)}">`; }
+  };
+  form.elements.uf.addEventListener("change", () => fill());
+  fill(keep);
+}
+
+// Todos os municípios do Brasil (para enquadrar cadastros antigos)
+export async function loadAllCities() {
+  const r = await fetch("https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado");
+  if (!r.ok) throw new Error("Não foi possível carregar a lista do IBGE.");
+  return (await r.json()).map(m => ({ n: m["municipio-nome"], uf: m["UF-sigla"] }));
+}
+
 // Cidades de cada estado, pela API pública do IBGE (guardadas no aparelho por 30 dias)
 export async function loadCities(uf) {
   if (!uf || uf === "EX") return [];

@@ -131,9 +131,9 @@ export async function renderProfile(el, id, alive) {
   }
 
   el.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><div class="cover"></div>
-    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<div class="pinfo"><h2>${esc(u.name)}</h2><p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${specs.includes("Team Leader") ? '<span class="chip o">Team Leader</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.region ? " · " + esc(u.region) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px"><div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}</div>
-    <div class="row" style="justify-content:flex-start">${btns.join("")}</div></div></div>${body}`;
+    <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${t === "equipe" && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> da Equipe (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${body}`;
 
   if (canSee) {
     const list = mountPosts($("#uposts", el), '<p class="meta">Nenhuma publicação.</p>');

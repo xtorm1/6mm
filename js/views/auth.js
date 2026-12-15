@@ -7,6 +7,7 @@ import {
 import { S } from "../state.js";
 import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, confirmBox, safeUrl } from "../ui.js";
 import { enterApp } from "../app.js";
+import { ufOptions, regionOf, bindCityPicker } from "./calendar.js";
 
 const AUTH_ERR = {
   "auth/invalid-credential": "E-mail ou senha incorretos.",
@@ -74,7 +75,11 @@ function profileFields(type, u = {}, d = {}) {
   const soc = d.socials || {};
   let html = `<label>${nameLbl}<input name="name" required minlength="2" maxlength="60" value="${esc(u.name || "")}"></label>
     <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*" ${type === "operador" && !u.photo ? "required" : ""}></label>
-    <label>Cidade e estado<input name="city" maxlength="80" placeholder="Ex.: Campo Grande, MS" value="${esc(u.city || "")}"></label>`;
+    ${type === "equipe" ? `<fieldset><legend>Localização da Equipe</legend>
+      <label>Estado<select name="uf" required>${ufOptions(u.uf || "")}</select></label>
+      <label>Cidade<span class="citw"></span></label>
+      <p class="meta" style="margin:4px 0 0">Equipe de fora do Brasil: escolha <b>Fora do Brasil</b> no fim da lista de estados.</p></fieldset>`
+    : `<label>Cidade e estado<input name="city" maxlength="80" placeholder="Ex.: Campo Grande, MS" value="${esc(u.city || "")}"></label>`}`;
   if (type === "operador") html += `
     <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
       <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
@@ -103,6 +108,11 @@ async function collect(f, type, prev = {}) {
   const val = n => (f.elements[n]?.value || "").trim();
   const card = { name: val("name"), city: val("city"), private: !!f.elements.private?.checked };
   card.searchName = card.name.toLowerCase();
+  if (type === "equipe") {
+    const uf = val("uf"), mun = val("mun");
+    if (!uf || !mun) throw new Error("Escolha o estado e a cidade da Equipe.");
+    Object.assign(card, { uf, mun, region: regionOf(uf), city: uf === "EX" ? mun : `${mun}/${uf}` });
+  }
   const file = f.elements.photo?.files?.[0];
   if (file) card.photo = await saveMedia(file, S.user.uid, 360); else if (prev.photo) card.photo = prev.photo;
   const details = { socials: {} };
@@ -128,7 +138,7 @@ export function renderOnboarding(el) {
     <label class="terms"><input type="checkbox" name="terms" required><span>${esc(TERMS)}</span></label>
     <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri">Criar perfil</button></div></form></div>`;
   const f = $("#of", el);
-  f.addEventListener("change", e => { if (e.target.name === "type") $("#fields", el).innerHTML = profileFields(e.target.value); });
+  f.addEventListener("change", e => { if (e.target.name === "type") { $("#fields", el).innerHTML = profileFields(e.target.value); bindCityPicker(f); } });
   $("#out", el).onclick = () => signOut(auth);
   f.onsubmit = async e => {
     e.preventDefault();
@@ -170,6 +180,7 @@ export async function renderEditProfile(el, arg, alive) {
     <div class="row"><a class="ghost" href="#perfil/${esc(me)}" style="display:inline-grid;place-items:center;text-decoration:none">Cancelar</a><button class="pri">Salvar</button></div></form>
     ${own ? `<h3 class="sub">Conta</h3><div class="row" style="justify-content:flex-start"><button class="ghost" id="out">Sair da conta</button><button class="ghost danger" id="del">Excluir meu perfil</button></div>` : ""}</div>`;
   const f = $("#pf", el);
+  bindCityPicker(f, u.mun || "");
   if (teamLinks && f.elements.legionario) {
     const cb = f.elements.legionario;
     cb.checked = false; cb.disabled = true;
