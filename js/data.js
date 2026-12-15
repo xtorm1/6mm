@@ -91,8 +91,8 @@ export async function acceptChancela(id, c) {
   if (c.kind === "membro" || c.kind === "tl") {
     // Team Leader aprovado já entra automaticamente no quadro de membros
     const b = writeBatch(db);
-    b.update(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
-    await addMember(b, c.from, c.to);
+    if (c.kind === "tl") b.update(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
+    await addMember(b, c.from, c.to); // para "membro", aprova a própria chancela aqui dentro
     await b.commit();
   } else {
     await updateDoc(doc(db, "chancelas", id), { status: "accepted", acceptedAt: serverTimestamp() });
