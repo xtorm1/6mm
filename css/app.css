@@ -268,3 +268,10 @@ main{padding-bottom:120px}
 .nextev small{font:700 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:var(--acc)}
 .nextev b{font-size:17px}.nextev span{color:var(--mute);font-size:14px}
 .nextev em{font-style:normal;font-weight:700;color:#1b1e14;background:var(--tan);justify-self:start;border-radius:99px;padding:2px 10px;margin-top:4px;font-size:13px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.35);margin:0 0 12px}
+.seg button{border:0;border-radius:9px;padding:11px 6px;background:none;color:#f1ecdc;font:700 16px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;text-shadow:none}
+.seg button[aria-selected=true]{background:#f1ecdc;color:#1b1e14}
+.mpeople{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:4px;scrollbar-width:thin}
+.mpeople a{flex:0 0 76px;display:grid;justify-items:center;gap:3px;text-align:center;text-decoration:none;font-size:12px;line-height:1.15}
+.mpeople a span{font-weight:600;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpeople a small{opacity:.8;font-size:11px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -22,7 +22,7 @@ new MutationObserver(() => hydrate(document)).observe(document.body, { childList
 
 const ROUTES = {
   feed: renderFeed, post: renderPost, perfil: renderProfile, editar: renderEditProfile,
-  produtos: lazy("./views/products.js", "renderProducts"), eventos: lazy("./views/events.js", "renderEvents"),
+  produtos: lazy("./views/products.js", "renderProducts"), market: lazy("./views/products.js", "renderProducts"), eventos: lazy("./views/events.js", "renderEvents"),
   evento: lazy("./views/events.js", "renderEvent"),
   mensagens: lazy("./views/messages.js", "renderInbox"), msg: lazy("./views/messages.js", "renderChat"),
   alertas: lazy("./views/notifs.js", "renderNotifs"), admin: lazy("./views/admin.js", "renderAdmin"), buscar: lazy("./views/search.js", "renderSearch")
@@ -31,7 +31,7 @@ const IC = {
   feed: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   eventos: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  produtos: '<path d="M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  market: '<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9M10 20v-5h4v5"/>',
   perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   mensagens: '<path d="M4 5h16v11H9l-5 4z"/>',
   alertas: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/>'
@@ -39,7 +39,7 @@ const IC = {
 const svg = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 const badge = n => n ? `<span class="badge">${n > 99 ? "99+" : n}</span>` : "";
 // menu principal (embaixo no celular) + Mensagens e Alertas como ícones no topo
-const TABS = [["feed", "Feed"], ["buscar", "Buscar"], ["eventos", "Eventos"], ["produtos", "Produtos"], ["perfil", "Perfil"]];
+const TABS = [["feed", "Feed"], ["buscar", "Buscar"], ["eventos", "Eventos"], ["market", "Market"], ["perfil", "Perfil"]];
 
 export function drawNav() {
   const quick = $("#quick");
@@ -47,7 +47,7 @@ export function drawNav() {
   const cur = location.hash.slice(1).split("/")[0] || "feed";
   nav.innerHTML = TABS.map(([k, l]) => {
     const href = k === "perfil" ? "#perfil/" + S.user.uid : "#" + k;
-    const on = cur === k || (k === "feed" && cur === "post") || (k === "eventos" && cur === "evento") || (k === "perfil" && (cur === "editar" || cur === "admin"));
+    const on = cur === k || (k === "feed" && cur === "post") || (k === "eventos" && cur === "evento") || (k === "market" && cur === "produtos") || (k === "perfil" && (cur === "editar" || cur === "admin"));
     return `<a href="${href}" ${on ? 'aria-current="page"' : ""}>${svg(k)}<span>${l}</span></a>`;
   }).join("");
   nav.hidden = false;

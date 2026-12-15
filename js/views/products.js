@@ -1,7 +1,7 @@
-// Produtos de Lojistas e Armeiros: feed separado, lojas favoritas, avisos para quem favoritou
+// Market (antes "Produtos") de Lojistas e Armeiros: seções separadas, lojas favoritas, avisos para quem favoritou
 import { db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed, avatar } from "../ui.js";
 import { notify, report } from "../data.js";
 
 const brl = v => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -21,24 +21,50 @@ export function productCard(p, store) {
   </article>`;
 }
 
-export async function renderProducts(el, _, alive) {
-  let all = [], favs = new Set(), filt = "todos", users = {};
+// Market: duas seções, Lojistas e Armeiros (Operador que também é armeiro conta como Armeiro)
+const sideOf = u => u?.type === "armeiro" || (u?.type === "operador" && u?.armeiro) ? "armeiro" : "loja";
+const SIDES = { loja: ["Lojistas", "Lojas", "Ofertas e lançamentos das lojas."], armeiro: ["Armeiros", "Armeiros", "Serviços, upgrades e peças dos armeiros."] };
+
+export async function renderProducts(el, arg, alive) {
+  let all = [], favs = new Set(), filt = "todos", users = {}, side = arg === "armeiros" ? "armeiro" : "loja";
+  const sellers = {};
   const seller = isType("lojista", "armeiro") || !!S.me.armeiro || S.admin;
-  el.innerHTML = `<div class="sec"><div><h2>Produtos</h2><p>Lançamentos e ofertas das lojas e armeiros.</p></div>${seller ? '<button class="pri" id="np">+ Produto</button>' : ""}</div>
-    <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Lojas favoritas</button></div>
+  el.innerHTML = `<div class="sec"><div><h2>Market</h2><p id="mdesc"></p></div>${seller ? '<button class="pri" id="np">+ Anunciar</button>' : ""}</div>
+    <div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div>
+    <div id="mpeople" class="mpeople"></div>
+    <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Favoritos</button></div>
     <div class="grid" id="plist"><p class="meta">Carregando…</p></div>`;
+  // lojas ou armeiros cadastrados (faixa de perfis no topo de cada seção)
+  async function people() {
+    const box = $("#mpeople", el);
+    if (!sellers[side]) {
+      const col = collection(db, "users");
+      const qs = side === "loja" ? [query(col, where("type", "==", "lojista"), limit(40))] : [query(col, where("type", "==", "armeiro"), limit(40)), query(col, where("armeiro", "==", true), limit(40))];
+      const ds = (await Promise.all(qs.map(q => getDocs(q).catch(() => null)))).flatMap(x => x ? x.docs : []);
+      sellers[side] = ds.map(d => ({ id: d.id, ...d.data() })).filter(u => sideOf(u) === side);
+    }
+    if (!alive()) return;
+    const l = sellers[side];
+    box.innerHTML = l.length ? l.map(u => `<a href="#perfil/${esc(u.id)}" title="${esc(u.name)}">${avatar(u)}<span>${esc(u.name)}</span>${u.city ? `<small>${esc(u.city)}</small>` : ""}</a>`).join("")
+      : `<p class="meta">Nenhum ${side === "loja" ? "lojista" : "armeiro"} cadastrado ainda.</p>`;
+  }
   const draw = () => {
-    const v = filt === "fav" ? all.filter(p => favs.has(p.author)) : all;
+    $("#mdesc", el).textContent = SIDES[side][2];
+    el.querySelectorAll("#mside button").forEach(b => b.setAttribute("aria-selected", b.dataset.side === side));
+    let v = all.filter(p => sideOf(users[p.author]) === side);
+    if (filt === "fav") v = v.filter(p => favs.has(p.author));
     $("#plist", el).innerHTML = v.map(p => productCard(p, users[p.author])).join("") ||
-      `<div class="empty"><h3>Nada por aqui</h3><p>${filt === "fav" ? "Favorite lojas no perfil delas para ver os produtos aqui." : "Nenhum produto publicado ainda."}</p></div>`;
+      `<div class="empty"><h3>Nada por aqui</h3><p>${filt === "fav" ? `Favorite ${side === "loja" ? "lojas" : "armeiros"} no perfil deles para ver os anúncios aqui.` : `Nenhum anúncio de ${side === "loja" ? "loja" : "armeiro"} ainda.`}</p></div>`;
   };
   getDocs(query(collection(db, "favorites"), where("user", "==", S.user.uid), limit(500))).then(s => { favs = new Set(s.docs.map(d => d.data().store)); if (alive() && filt === "fav") draw(); }).catch(() => { });
-  track(onSnapshot(query(collection(db, "products"), orderBy("ts", "desc"), limit(80)), async s => {
+  track(onSnapshot(query(collection(db, "products"), orderBy("ts", "desc"), limit(120)), async s => {
     all = s.docs.map(d => ({ id: d.id, ...d.data() }));
     Object.assign(users, await getUsers(all.map(p => p.author)));
     if (alive()) draw();
   }, err => { if (alive()) $("#plist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
+  $("#mside", el).onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.side === side) return; side = b.dataset.side; history.replaceState(null, "", side === "armeiro" ? "#market/armeiros" : "#market"); draw(); people().catch(() => { }); };
   $("#pf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; filt = b.dataset.f; el.querySelectorAll("#pf button").forEach(x => x.classList.toggle("on", x === b)); draw(); };
+  draw(); people().catch(() => { });
   $("#np", el)?.addEventListener("click", newProduct);
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
