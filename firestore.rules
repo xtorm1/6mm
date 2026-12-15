@@ -146,8 +146,9 @@ service cloud.firestore {
       allow read: if signed();
       allow create: if active() && request.resource.data.by == uid() && (
         (request.resource.data.kind == 'evento'
+          // o criador do evento premia qualquer Operador, mesmo sem confirmação de presença
           && get(/databases/$(database)/documents/events/$(request.resource.data.event)).data.author == uid()
-          && exists(/databases/$(database)/documents/events/$(request.resource.data.event)/rsvps/$(request.resource.data.to)))
+          && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'operador')
         // brasão: qualquer Equipe pode condecorar qualquer Operador, inclusive de outras equipes
         || (request.resource.data.kind == 'brasao' && myType() == 'equipe'
           && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'operador'));

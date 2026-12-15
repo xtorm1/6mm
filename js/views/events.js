@@ -162,7 +162,8 @@ function eventForm(ev = null, going = []) {
 
 function awardModal(ev, participants, users) {
   if (!ev) return;
-  if (!participants.length) return toast("Ninguém confirmou presença ainda.");
+  participants = participants.filter(u => users[u]?.type === "operador");
+  if (!participants.length) return toast("Nenhum operador confirmou presença. Você pode premiar pelo perfil do operador (aba Buscar › Medalha de evento).");
   modal("Premiar destaques", `<form><p class="meta">Medalha de destaque em <b>${esc(ev.name)}</b>. Ela aparece no perfil do operador.</p>
     <label>Participante<select name="u" required>${participants.map(u => `<option value="${esc(u)}">${esc(users[u]?.name || "Perfil removido")}</option>`).join("")}</select></label>
     <label>Medalha<select name="m">${Object.entries(EVENT_MEDALS).map(([k, [l]]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>

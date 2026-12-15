@@ -5,7 +5,7 @@ import {
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img } from "../ui.js";
 import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report } from "../data.js";
-import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES } from "../medals.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
 import { adminDeleteProfile } from "./admin.js";
@@ -81,6 +81,7 @@ export async function renderProfile(el, id, alive) {
       btns.push(`<button class="ghost ${fav ? "on" : ""}" data-act="fav">${fav ? "★ Loja favorita" : "☆ Favoritar loja"}</button>`);
     }
     if (myType === "equipe" && t === "operador") btns.push(`<button class="ghost" data-act="brasao">Outorgar brasão</button>`);
+    if ((myType === "equipe" || myType === "associacao" || S.admin) && t === "operador") btns.push(`<button class="ghost" data-act="evmedal">Medalha de evento</button>`);
     btns.push(`<button class="x" data-act="report">Denunciar</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#editar/${esc(id)}" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil (admin)</a><button class="ghost danger" data-act="admdel">Excluir perfil (admin)</button>`);
   }
@@ -160,6 +161,7 @@ export async function renderProfile(el, id, alive) {
       }
       else if (a === "report") return report("user", id, id);
       else if (a === "brasao") return giveBrasao(id, u, S.me);
+      else if (a === "evmedal") return giveEventMedal(id, u);
       else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) await signOut(auth); return; }
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {
@@ -173,6 +175,30 @@ export async function renderProfile(el, id, alive) {
       renderProfile(el, id, alive);
     } catch (err) { toast(errMsg(err)); }
   };
+}
+
+// Medalha de destaque de um evento meu, mesmo que o operador tenha esquecido de confirmar presença
+async function giveEventMedal(to, member) {
+  const col = collection(db, "events");
+  const q = S.admin ? query(col, orderBy("start", "desc"), limit(50)) : query(col, where("author", "==", S.user.uid), limit(100));
+  let evs = [];
+  try { evs = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() })); } catch (err) { return toast(errMsg(err)); }
+  evs = evs.filter(e => e.start?.toMillis?.() <= Date.now() + 864e5).sort((a, b) => b.start.toMillis() - a.start.toMillis());
+  if (!evs.length) return toast("Você ainda não tem eventos que já começaram para premiar.");
+  const dt = e => e.start.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+  modal("Medalha de evento", `<form><p>Para <b>${esc(member?.name || "")}</b>. Não precisa ter confirmado presença.</p>
+    <label>Evento<select name="e" required>${evs.map(e => `<option value="${esc(e.id)}">${esc(dt(e))} · ${esc(e.name)}</option>`).join("")}</select></label>
+    <label>Medalha<select name="m">${Object.entries(EVENT_MEDALS).map(([k, [l]]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Outorgar medalha</button></div></form>`, (b, close) => {
+    b.querySelector("form").onsubmit = async e => {
+      e.preventDefault(); const f = e.target, ev = evs.find(x => x.id === f.e.value);
+      try {
+        await addDoc(collection(db, "awards"), { kind: "evento", event: ev.id, eventName: ev.name, medal: f.m.value, by: S.user.uid, to, ts: serverTimestamp() });
+        notify(to, "award", ev.id, "Medalha " + EVENT_MEDALS[f.m.value][0] + " em " + ev.name);
+        close(); toast("Medalha outorgada!");
+      } catch (err) { toast(errMsg(err)); }
+    };
+  });
 }
 
 function giveBrasao(to, member, team) {
