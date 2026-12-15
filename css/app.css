@@ -280,8 +280,9 @@ main{padding-bottom:120px}
 .mpeople a small{opacity:.8;font-size:11px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- abertura: a bolinha sai do cano e o 6MM aparece ---------- */
-.ball{animation:shot .9s cubic-bezier(.2,.7,.3,1) both}
-@keyframes shot{from{transform:translateX(-74px);opacity:0}12%{opacity:1}to{transform:none;opacity:1}}
+/* a bolinha sai do cano, chega ao 6MM, some e é disparada de novo (sem parar) */
+.ball{animation:shot 2.6s cubic-bezier(.2,.7,.3,1) infinite}
+@keyframes shot{0%{transform:translateX(-74px);opacity:0}4%{opacity:1}35%{transform:none;opacity:1}80%{transform:none;opacity:1}92%,100%{transform:none;opacity:0}}
 .lock .logo{display:inline-block;animation:pop .4s .75s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.ball,.lock .logo,.traj{animation:none}}
