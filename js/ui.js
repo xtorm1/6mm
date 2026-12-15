@@ -134,9 +134,14 @@ export async function saveMedia(file, owner, max = 1080) {
   return ref.id;
 }
 export const img = (id, cls = "", alt = "") => id ? `<img class="${cls}" data-media="${esc(id)}" alt="${esc(alt)}" loading="lazy">` : "";
-async function fill(el) {
-  const id = el.dataset.media;
-  if (cache.has(id)) { el.src = cache.get(id); return; }
+// imagem guardada (data URL), para montar a arte de story
+export async function mediaSrc(id) {
+  if (!id) return null;
+  if (cache.has(id)) return cache.get(id);
+  const d = await loadMedia(id);
+  return d || null;
+}
+function loadMedia(id) {
   if (!pending.has(id)) pending.set(id, idbGet(id).then(local => {
     if (typeof local === "string" && local.startsWith("data:image/")) { cache.set(id, local); return local; }
     return getDoc(doc(db, "media", id)).then(s => {
@@ -144,7 +149,12 @@ async function fill(el) {
       if (typeof d === "string" && d.startsWith("data:image/")) { cache.set(id, d); idbPut(id, d); return d; }
     });
   }).catch(() => null));
-  const d = await pending.get(id);
+  return pending.get(id);
+}
+async function fill(el) {
+  const id = el.dataset.media;
+  if (cache.has(id)) { el.src = cache.get(id); return; }
+  const d = await loadMedia(id);
   if (d) el.src = d; else el.classList.add("broken");
 }
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); } }), { rootMargin: "400px" }) : null;

@@ -83,6 +83,7 @@ export async function renderEvents(el, _, alive, one = null) {
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
         ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 Briefing</button>` : ""}
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
+        <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
@@ -160,6 +161,11 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
       if (b.dataset.newev) eventForm();
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
+      if (b.dataset.story) {
+        const x = evs.find(y => y.id === b.dataset.story);
+        if (x) { const rs = rsvps[x.id] || []; import("../story.js").then(m => m.shareStory("evento", { name: x.name, cover: x.covers?.[0], going: rs.includes(me), count: rs.length, user: { id: x.author, ...users[x.author] },
+          lines: [fmtRange(x.start, x.end), [x.fieldName, x.city || (x.uf ? UF_NOMES[x.uf] : "")].filter(Boolean).join(" · ")].filter(Boolean) })); }
+      }
       if (b.dataset.share) shareEvent(evs.find(x => x.id === b.dataset.share));
       if (b.dataset.rep) { const [ref, tg] = b.dataset.rep.split("/"); report("event", ref, tg); }
       if (b.dataset.award) awardModal(evs.find(x => x.id === b.dataset.award), rsvps[b.dataset.award] || [], users);

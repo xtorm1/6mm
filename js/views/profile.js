@@ -55,6 +55,7 @@ export async function renderProfile(el, id, alive) {
     btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
     btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
     btns.push(`<button class="ghost" data-act="invite">📣 Convidar amigos</button>`);
+    btns.push(`<button class="ghost" data-act="story">📲 Story da ficha</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#admin" style="display:inline-grid;place-items:center;text-decoration:none">Painel do Admin</a>`);
     if (!matchMedia("(display-mode: standalone)").matches && (globalThis.__installEvt || /iphone|ipad/i.test(navigator.userAgent))) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
   } else {
@@ -199,6 +200,15 @@ export async function renderProfile(el, id, alive) {
         if (navigator.share) { try { await navigator.share({ title: u.name + " · 6mm", text, url }); } catch { } }
         else if (navigator.clipboard) { await navigator.clipboard.writeText(url).catch(() => { }); toast("Link do perfil copiado!"); }
         if (mine && !u.handle) setTimeout(() => toast("Dica: crie seu link curto (@nome) em Editar perfil."), 1500);
+        return;
+      }
+      else if (a === "story") {
+        const tm = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
+        import("../story.js").then(m => m.shareStory("perfil", {
+          user: { id, ...u }, patches: t === "operador" && canSee ? [...(d.classes || []), ...specs] : [],
+          lines: [[TYPES[t], tm ? "Equipe " + tm.name : u.legionario ? "Legionário" : ""].filter(Boolean).join(" · "), u.city || ""].filter(Boolean),
+          stats: [u.evCount ? `${u.evCount} eventos` : "", nPosts ? `${nPosts} publicações` : "", nFollow ? `${nFollow} seguidores` : ""].filter(Boolean).join("  ·  ")
+        }));
         return;
       }
       else if (a === "invite") {

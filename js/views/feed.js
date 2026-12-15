@@ -44,6 +44,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         <button data-pick="${esc(p.id)}" class="${my ? "on" : ""}" aria-expanded="${pick === p.id}">${my ? `<span class="emo">${my}</span> Reagiu` : "Reagir"}</button>
         <button data-cm="${esc(p.id)}">Comentar${total ? " · " + total : ""}</button>
         <button data-share="${esc(p.id)}">Compartilhar</button>
+        <button data-story="${esc(p.id)}" title="Gerar imagem para story">📲 Story</button>
         <span class="rx">${EMO.filter(e => cnt[e]).map(e => `<span><span class="emo">${e}</span> ${cnt[e]}</span>`).join("")}</span>
       </div>
       ${pick === p.id ? `<div class="picker" role="group" aria-label="Escolha uma reação">${EMO.map(e => `<button data-emo="${esc(p.id)}" data-e="${e}" class="${e === my ? "on" : ""}">${e}</button>`).join("")}</div>` : ""}
@@ -106,6 +107,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
       if (d.all) { open.add(d.all); await loadComments(d.all); return; }
       if (d.less) { open.delete(d.less); return draw(); }
       if (d.share) return share(find(d.share));
+      if (d.story) { const p = find(d.story); if (p) import("../story.js").then(m => m.shareStory("post", { user: { id: p.author, ...users[p.author] }, media: p.media, text: plainText(p.text || "") })); return; }
       if (d.rep) { const [k, ref, tg] = d.rep.split("/"); return report(k, ref, tg); }
       if (d.editpost) { const p = find(d.editpost); if (p) editPost(p, np => { Object.assign(p, np); draw(); }); return; }
       if (d.delpost) {
