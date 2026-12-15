@@ -15,6 +15,18 @@ export const UF_NOMES = {
   PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
   SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins", EX: "Fora do Brasil"
 };
+// Cidades de cada estado, pela API pública do IBGE (guardadas no aparelho por 30 dias)
+export async function loadCities(uf) {
+  if (!uf || uf === "EX") return [];
+  const k = "6mm:cid:" + uf;
+  try { const c = JSON.parse(localStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 30 * 864e5) return c.l; } catch { }
+  const r = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`);
+  if (!r.ok) throw new Error("ibge");
+  const l = (await r.json()).map(m => m.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), l })); } catch { }
+  return l;
+}
+
 export const ufOptions = sel => `<option value="">Escolha…</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}" ${u === sel ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}<option value="EX" ${sel === "EX" ? "selected" : ""}>Fora do Brasil</option>`;
 const regiaoDe = uf => Object.keys(UFS).find(r => UFS[r].includes(uf)) || (uf === "EX" ? "Exterior" : "");
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -56,7 +68,7 @@ export function openCalendar() {
       $("#cday", b).innerHTML = `<h3 class="sub" style="color:var(--ink);text-shadow:none">${dia ? `Eventos em ${dia} de ${MESES[mes]}` : `Eventos em ${MESES[mes]} (${sel.length})`}</h3>` +
         (sel.length ? sel.sort((x, y) => toDate(x.start) - toDate(y.start)).map(e => {
           return `<div class="calev"><span class="datebox">${esc(fmtRange(e.start, e.end))}</span>
-            <b>${esc(e.name)}</b><small class="meta">${esc(users[e.author]?.name || "")}${e.uf ? ` · ${esc(UF_NOMES[e.uf] || e.uf)}` : ""}${e.address ? ` · ${esc(e.address)}` : ""}</small></div>`;
+            <b>${esc(e.name)}</b><small class="meta">${esc(users[e.author]?.name || "")}${e.city ? ` · ${esc(e.city)}` : ""}${e.uf ? `${e.city ? "/" : " · "}${esc(e.city ? e.uf : UF_NOMES[e.uf] || e.uf)}` : ""}${e.address ? ` · ${esc(e.address)}` : ""}</small></div>`;
         }).join("") : '<p class="meta">Nenhum evento com esse filtro.</p>');
     };
     const load = async () => {

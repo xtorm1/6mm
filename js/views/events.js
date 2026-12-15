@@ -6,7 +6,7 @@ import { S, track, isType } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
-import { openCalendar, ufOptions, UF_NOMES } from "./calendar.js";
+import { openCalendar, ufOptions, UF_NOMES, loadCities } from "./calendar.js";
 
 export async function renderEvents(el, _, alive) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
@@ -21,7 +21,7 @@ export async function renderEvents(el, _, alive) {
     const past = endMs(ev) < Date.now();
     return `<article class="card ev">
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
-      <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
+      <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${ev.city ? `${esc(ev.city)}/${esc(ev.uf)}` : esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
@@ -94,6 +94,7 @@ function eventForm(ev = null, going = []) {
     <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
     <label>Local (endereço)<input name="a" required maxlength="200" value="${v("address")}"></label>
     <label>Estado<select name="uf" required>${ufOptions(ed ? ev.uf || "" : "")}</select></label>
+    <label>Cidade<span id="cityw"><select name="city" required disabled><option value="">Escolha o estado primeiro</option></select></span></label>
     <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…" value="${v("maps")}"></label>
     <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required value="${dIn(st)}"></label><label style="flex:1;margin:0">Hora<input name="hr" type="time" required value="${hIn(st)}"></label></div></fieldset>
     <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date" value="${dIn(en)}"></label><label style="flex:1;margin:0">Hora<input name="hr2" type="time" value="${hIn(en)}"></label></div>${ed && en ? '<label class="row" style="justify-content:flex-start;margin:6px 0 0"><input type="checkbox" name="noend" style="width:auto"> Remover o término (evento de um dia só)</label>' : ""}</fieldset>
@@ -104,7 +105,22 @@ function eventForm(ev = null, going = []) {
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" value="${v("video")}"></label>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
-    b.querySelector("form").onsubmit = async e => {
+    const fm = b.querySelector("form"), w = b.querySelector("#cityw");
+    const fillCities = async (keep = "") => {
+      const uf = fm.uf.value;
+      if (uf === "EX") { w.innerHTML = `<input name="city" required maxlength="80" placeholder="Cidade e país" value="${esc(keep)}">`; return; }
+      if (!uf) { w.innerHTML = '<select name="city" required disabled><option value="">Escolha o estado primeiro</option></select>'; return; }
+      w.innerHTML = '<select name="city" required disabled><option value="">Carregando cidades…</option></select>';
+      try {
+        const l = await loadCities(uf);
+        if (fm.uf.value !== uf) return;
+        if (keep && !l.includes(keep)) l.unshift(keep);
+        w.innerHTML = `<select name="city" required><option value="">Escolha a cidade…</option>${l.map(c => `<option ${c === keep ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+      } catch { w.innerHTML = `<input name="city" required maxlength="80" placeholder="Digite a cidade" value="${esc(keep)}">`; }
+    };
+    fm.uf.addEventListener("change", () => fillCities());
+    if (fm.uf.value) fillCities(ed ? ev.city || "" : "");
+    fm.onsubmit = async e => {
       e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent;
       const start = new Date(`${f.dt.value}T${f.hr.value}`);
       if (isNaN(start)) return toast("Data ou hora inválida.");
@@ -121,7 +137,7 @@ function eventForm(ev = null, going = []) {
         if (f.c1.files[0]) covers[0] = await saveMedia(f.c1.files[0], S.user.uid, 1280);
         if (f.c2.files[0]) covers[covers.length ? 1 : 0] = await saveMedia(f.c2.files[0], S.user.uid, 1280);
         const data = {
-          name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, maps: safeUrl(f.m.value),
+          name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, city: (f.city?.value || "").trim(), maps: safeUrl(f.m.value),
           start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value)
         };
         if (ed) {
