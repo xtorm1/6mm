@@ -377,3 +377,5 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .starpick label{font-size:40px;color:#c9c1a6;cursor:pointer;margin:0;line-height:1}
 .starpick input:checked~label,.starpick label:hover,.starpick label:hover~label{color:#f5b301}
 .gact{display:flex;gap:6px;margin-top:6px}.gact button{padding:6px 10px;font-size:13px}
+.ficha .phead{position:relative}.pshare{position:absolute;right:14px;top:56px;width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mute);box-shadow:none;text-shadow:none}
+.pshare:hover{color:var(--acc);border-color:var(--acc)}
