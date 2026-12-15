@@ -3,7 +3,7 @@
 import { toast, mediaSrc, modal } from "./ui.js";
 
 const W = 1080, H = 1920;
-const C = { ol: "#3b4321", dark: "#1f2a14", tan: "#cdb98d", cream: "#f1ecdc", acc: "#ff6b1a", ink: "#1b1e14", mute: "#5d6150" };
+const C = { ol: "#3b4321", dark: "#1f2a14", tan: "#cdb98d", cream: "#f1ecdc", acc: "#ff6b1a", ink: "#f1ecdc", mute: "#cdb98d", card: "rgba(22,27,15,.9)" };
 const FONT = (w, px, cond) => `${w} ${px}px ${cond ? '"Barlow Condensed", "Arial Narrow", sans-serif' : '"Barlow", system-ui, sans-serif'}`;
 const load = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 
@@ -49,7 +49,7 @@ async function avatarRow(g, u, x, y) {
   const a = await load(await mediaSrc(u?.photo));
   g.save(); g.beginPath(); g.arc(x + 55, y + 55, 55, 0, 7); g.clip();
   if (a) { const k = Math.max(110 / a.width, 110 / a.height); g.drawImage(a, x + 55 - a.width * k / 2, y + 55 - a.height * k / 2, a.width * k, a.height * k); }
-  else { g.fillStyle = C.ol; g.fillRect(x, y, 110, 110); g.fillStyle = C.cream; g.font = FONT(800, 50, true); g.textAlign = "center"; g.fillText((u?.name || "?").slice(0, 2).toUpperCase(), x + 55, y + 72); g.textAlign = "left"; }
+  else { g.fillStyle = C.acc; g.fillRect(x, y, 110, 110); g.fillStyle = C.dark; g.font = FONT(800, 50, true); g.textAlign = "center"; g.fillText((u?.name || "?").slice(0, 2).toUpperCase(), x + 55, y + 72); g.textAlign = "left"; }
   g.restore();
   g.fillStyle = C.ink; g.font = FONT(700, 46); g.fillText(clip(g, u?.name || "", 720), x + 135, y + 50);
   g.fillStyle = C.acc; g.font = FONT(600, 36); g.fillText(u?.callsign ? `“${u.callsign}”` : u?.handle ? "@" + u.handle : "", x + 135, y + 98);
@@ -68,13 +68,13 @@ function footer(g, u) {
 export async function makeStory(kind, d) {
   try { await document.fonts?.ready; } catch { }
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const g = cv.getContext("2d");
+  let g = cv.getContext("2d");
   camo(g); await logo(g);
+  const base = g, layer = document.createElement("canvas"); layer.width = W; layer.height = H;
+  g = layer.getContext("2d"); // conteúdo numa camada separada; o cartão escuro é desenhado depois, do tamanho certo
   const x = 90, w = W - 180;
   let y = 380;
-  // cartão claro central
   const top = y;
-  g.fillStyle = C.cream; rr(g, x, top, w, H - 300 - top - 40, 36); g.fill();
   const inner = x + 40, iw = w - 80;
   y = top + 40;
   if (kind === "post") {
@@ -82,7 +82,7 @@ export async function makeStory(kind, d) {
     const photo = await load(await mediaSrc(d.media?.[0]));
     if (photo) { cover(g, photo, inner, y, iw, 700); y += 740; }
     g.fillStyle = C.ink; g.font = FONT(500, photo ? 40 : 56);
-    y = wrap(g, d.text, inner, y + 30, iw, photo ? 54 : 74, photo ? 4 : 12);
+    y = wrap(g, d.text, inner, y + 30, iw, photo ? 54 : 74, photo ? 4 : 12) - 20;
   } else if (kind === "evento") {
     g.fillStyle = C.acc; g.font = FONT(800, 44, true); g.fillText(d.going ? "EU VOU!" : "EVENTO DE AIRSOFT", inner, y + 40); y += 70;
     const photo = await load(await mediaSrc(d.cover));
@@ -92,11 +92,11 @@ export async function makeStory(kind, d) {
     g.font = FONT(600, 40); g.fillStyle = C.mute;
     for (const l of d.lines) y = wrap(g, l, inner, y + 10, iw, 52, 2);
     if (d.count) { g.fillStyle = C.acc; g.font = FONT(700, 42); g.fillText(`${d.count} confirmado${d.count === 1 ? "" : "s"}`, inner, y + 40); y += 60; }
-    if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText("Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); }
+    if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText("Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); y += 190; }
   } else {
     // ficha do operador
     const a = await load(await mediaSrc(d.user.photo));
-    const cx = W / 2, cy = y + 190;
+    const cx = W / 2, cy = y + 215;
     g.save(); g.beginPath(); g.arc(cx, cy, 170, 0, 7); g.clip();
     if (a) { const k = Math.max(340 / a.width, 340 / a.height); g.drawImage(a, cx - a.width * k / 2, cy - a.height * k / 2, a.width * k, a.height * k); } else { g.fillStyle = C.ol; g.fillRect(cx - 170, cy - 170, 340, 340); }
     g.restore(); g.lineWidth = 12; g.strokeStyle = C.acc; g.beginPath(); g.arc(cx, cy, 176, 0, 7); g.stroke();
@@ -116,10 +116,16 @@ export async function makeStory(kind, d) {
         y += 76;
       }
     }
-    if (d.stats) { g.fillStyle = C.ink; g.font = FONT(700, 40); wrap(g, d.stats, cx, y + 40, iw, 52, 2); }
+    if (d.stats) { g.fillStyle = C.ink; g.font = FONT(700, 40); y = wrap(g, d.stats, cx, y + 40, iw, 52, 2) - 30; }
     g.textAlign = "left";
   }
-  footer(g, d.user);
+  // cartão escuro (verde-oliva translúcido) só até onde vai o conteúdo, centralizado no espaço livre
+  const bottom = Math.min(H - 340, Math.max(y, g.__end || 0) + 50), ch = bottom - top;
+  const off = Math.max(0, Math.floor((H - 340 - top - ch) / 2));
+  base.fillStyle = C.card; rr(base, x, top + off, w, ch, 36); base.fill();
+  base.strokeStyle = "rgba(255,107,26,.55)"; base.lineWidth = 4; rr(base, x, top + off, w, ch, 36); base.stroke();
+  base.drawImage(layer, 0, off);
+  footer(base, d.user);
   return new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
 }
 
