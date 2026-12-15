@@ -1,0 +1,33 @@
+# Publica as regras de segurança (firestore.rules) no Firebase sempre que elas mudam no GitHub.
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT (chave JSON da conta de serviço do projeto mm-91728).
+name: Publicar regras do Firestore
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules, .github/workflows/regras-firestore.yml]
+  workflow_dispatch:
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir a chave
+        id: chave
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::Falta o segredo FIREBASE_SERVICE_ACCOUNT. As regras não foram publicadas."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publicar regras
+        if: steps.chave.outputs.ok == '1'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx -y firebase-tools@13 deploy --only firestore:rules --project mm-91728 --non-interactive
+      - name: Apagar a chave do servidor
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

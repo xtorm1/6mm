@@ -13,6 +13,8 @@ service cloud.firestore {
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function isNow(v) { return v == request.time; }
+    // conta confirmada: e-mail verificado (Google já vem verificado) ou login pelo Facebook
+    function verified() { return signed() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'facebook.com'); }
     function isArmeiroOp() { return myType() == 'operador' && get(/databases/$(database)/documents/users/$(uid())).data.get('armeiro', false) == true; }
 
     // ---------- administração ----------
@@ -28,14 +30,16 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt']; }
     // users: cartão público (nome, foto, tipo, cidade). O tipo não muda depois de criado.
     match /users/{id} {
       allow read: if signed();
       allow create: if active() && id == uid()
         && request.resource.data.type in ['operador', 'equipe', 'associacao', 'lojista', 'armeiro']
         && str(request.resource.data.name, 2, 60) && request.resource.data.private is bool
-        && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt);
-      allow update: if active() && id == uid()
+        && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt)
+        && request.resource.data.keys().hasOnly(USER_KEYS());
+      allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS())
         && request.resource.data.type == resource.data.type
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.termsAt == resource.data.termsAt
@@ -113,7 +117,7 @@ service cloud.firestore {
     // ---------- publicações ----------
     match /posts/{id} {
       allow read: if signed() && (resource.data.visibility == 'public' || resource.data.author == uid() || isAdmin() || mutual(resource.data.author));
-      allow create: if active() && hasProfile() && request.resource.data.author == uid()
+      allow create: if active() && verified() && hasProfile() && request.resource.data.author == uid()
         && request.resource.data.visibility in ['public', 'private']
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
         && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
@@ -126,7 +130,7 @@ service cloud.firestore {
 
       match /comments/{cid} {
         allow read: if signed();
-        allow create: if active() && request.resource.data.author == uid() && str(request.resource.data.text, 1, 1000) && isNow(request.resource.data.ts);
+        allow create: if active() && verified() && request.resource.data.author == uid() && str(request.resource.data.text, 1, 1000) && isNow(request.resource.data.ts);
         // apaga: quem comentou, o autor da publicação ou o administrador
         allow delete: if signed() && (resource.data.author == uid() || get(/databases/$(database)/documents/posts/$(id)).data.author == uid() || isAdmin());
       }
@@ -135,7 +139,7 @@ service cloud.firestore {
     // ---------- eventos (só Equipes e Associações) ----------
     match /events/{id} {
       allow read: if signed();
-      allow create: if active() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
+      allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
         && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
@@ -162,7 +166,7 @@ service cloud.firestore {
     // ---------- lojistas e armeiros ----------
     match /products/{id} {
       allow read: if signed();
-      allow create: if active() && request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp())
+      allow create: if active() && verified() && request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp())
         && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
@@ -176,12 +180,12 @@ service cloud.firestore {
     // ---------- mensagens diretas ----------
     match /conversations/{cid} {
       allow read: if signed() && uid() in resource.data.members;
-      allow create: if active() && request.resource.data.members.size() == 2 && uid() in request.resource.data.members
+      allow create: if active() && verified() && request.resource.data.members.size() == 2 && uid() in request.resource.data.members
         && cid == request.resource.data.members[0] + '_' + request.resource.data.members[1];
       allow update: if active() && uid() in resource.data.members && request.resource.data.members == resource.data.members;
       match /messages/{m} {
         allow read: if signed() && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
-        allow create: if active() && request.resource.data.from == uid() && str(request.resource.data.text, 1, 2000)
+        allow create: if active() && verified() && request.resource.data.from == uid() && str(request.resource.data.text, 1, 2000)
           && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
         allow delete: if signed() && resource.data.from == uid();
       }
@@ -191,7 +195,11 @@ service cloud.firestore {
     match /notifications/{owner}/items/{id} {
       allow read, delete: if signed() && owner == uid();
       allow update: if signed() && owner == uid() && onlyKeys(['read']);
-      allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false;
+      allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
+        && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
+        && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm']
+        && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }
 }
