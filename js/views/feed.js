@@ -271,10 +271,13 @@ export async function renderFeed(el, _, alive) {
         <label class="ghost" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Fotos (até 4)<input type="file" name="f" accept="image/*" multiple hidden></label>
         <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
     </form>
-    <div class="chips" id="sort">${[["recentes", "Mais recentes"], ["relevantes", "Mais relevantes"]].map(([k, l]) => `<button data-s="${k}" class="${k === sort ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="fbar"><select id="sortsel" aria-label="Ordenar"><option value="recentes">Mais recentes</option><option value="relevantes">Mais relevantes</option></select>
+      <button type="button" class="fbtn" id="fopen" aria-expanded="false">⚙ Filtros<span id="fcount" hidden></span></button></div>
+    <div class="fpanel" id="fpanel" hidden><small>Tipo de publicação</small>
     <div class="trend" id="trend" hidden></div>
     <div class="chips" id="kf">${[["", "Tudo"], ...Object.entries(KINDS_POST).map(([k, [i, l]]) => [k, i + " " + l])].map(([k, l]) => `<button data-k="${k}" class="${k === kf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <small>Quem publicou</small>
+    <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
   nextEvent($("#nextev", el)).catch(() => { });
   // Feed em partes: 15 publicações ao vivo + "Carregar mais"
@@ -334,9 +337,13 @@ export async function renderFeed(el, _, alive) {
     } catch { }
   })();
   $("#more", el).onclick = e => { const b = e.target.closest("#morebtn"); if (b) more(b); };
-  $("#sort", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; sort = b.dataset.s; $$on("#sort", el, b); show(); };
-  $("#kf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; kf = b.dataset.k; $$on("#kf", el, b); show(); };
-  $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); show(); };
+  // filtros recolhidos num botão (com o número de filtros ativos)
+  const fcount = () => { const n = (kf ? 1 : 0) + (tf !== "todos" ? 1 : 0), c = $("#fcount", el); c.hidden = !n; c.textContent = n; };
+  $("#sortsel", el).value = sort;
+  $("#sortsel", el).onchange = e => { sort = e.target.value; show(); };
+  $("#fopen", el).onclick = e => { const p = $("#fpanel", el); p.hidden = !p.hidden; e.currentTarget.setAttribute("aria-expanded", !p.hidden); };
+  $("#kf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; kf = b.dataset.k; $$on("#kf", el, b); fcount(); show(); };
+  $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); fcount(); show(); };
   const comp = $("#comp", el);
   // "Marcar evento": jogos em que a pessoa confirmou presença (últimos 60 dias ou hoje) → vai para o álbum do evento
   (async () => {
