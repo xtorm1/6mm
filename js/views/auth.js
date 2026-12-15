@@ -5,7 +5,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, confirmBox, safeUrl } from "../ui.js";
+import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl } from "../ui.js";
 import { enterApp } from "../app.js";
 import { ufOptions, regionOf, bindCityPicker } from "./calendar.js";
 
