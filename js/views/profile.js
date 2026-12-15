@@ -55,7 +55,6 @@ export async function renderProfile(el, id, alive) {
     btns.push(`<a class="ghost" href="#editar" style="display:inline-grid;place-items:center;text-decoration:none">Editar perfil</a>`);
     btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
     btns.push(`<button class="ghost" data-act="invite">📣 Convidar amigos</button>`);
-    btns.push(`<button class="ghost" data-act="story">📲 Story da ficha</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#admin" style="display:inline-grid;place-items:center;text-decoration:none">Painel do Admin</a>`);
     if (!matchMedia("(display-mode: standalone)").matches && (globalThis.__installEvt || /iphone|ipad/i.test(navigator.userAgent))) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
   } else {
@@ -194,6 +193,21 @@ export async function renderProfile(el, id, alive) {
       else if (a === "brasao") return giveBrasao(id, u, S.me);
       else if (a === "evmedal") return giveEventMedal(id, u);
       else if (a === "shareprof") {
+        // escolha: imagem para story (ficha do perfil) ou só o link
+        const pick = await new Promise(res => modal("Compartilhar perfil", `<div class="shopts">
+          <button class="pri" data-pick="story">📲 Story com a ficha<small>Imagem pronta para Instagram ou WhatsApp Status</small></button>
+          <button class="ghost" data-pick="link">🔗 Enviar o link<small>WhatsApp, Direct, Telegram…</small></button></div>`,
+          (bx, close) => bx.onclick = e => { const p = e.target.closest("[data-pick]"); if (p) { close(); res(p.dataset.pick); } }, () => res(null)));
+        if (pick === "story") {
+          const tm = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
+          import("../story.js").then(m => m.shareStory("perfil", {
+            user: { id, ...u }, patches: t === "operador" && canSee ? [...(d.classes || []), ...specs] : [],
+            lines: [[TYPES[t], tm ? "Equipe " + tm.name : u.legionario ? "Legionário" : ""].filter(Boolean).join(" · "), u.city || ""].filter(Boolean),
+            stats: [u.evCount ? `${u.evCount} eventos` : "", nPosts ? `${nPosts} publicações` : "", nFollow ? `${nFollow} seguidores` : ""].filter(Boolean).join("  ·  ")
+          }));
+          return;
+        }
+        if (pick !== "link") return;
         // link direto para este perfil; quem ainda não tem conta e entra por ele conta como convite de quem compartilhou
         const url = `${location.origin}${location.pathname}#${u.handle ? "@" + u.handle : "perfil/" + id}`;
         const text = mine ? "Meu perfil no 6mm, a rede social do Airsoft:" : `Veja o perfil de ${u.name} no 6mm, a rede social do Airsoft:`;

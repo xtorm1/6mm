@@ -418,3 +418,5 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .fpanel .chips{flex-wrap:wrap;overflow:visible;margin:0 0 8px}
 .hnote{margin:14px 0 0;background:#f1ecdc;color:#1b1e14;border-left:5px solid var(--acc);text-shadow:none;word-break:break-word}
 .hnote .ghost{display:inline-grid;place-items:center;text-decoration:none;background:#fff;color:#1b1e14}
+.shopts{display:grid;gap:10px}.shopts button{display:grid;gap:3px;text-align:left;padding:14px 16px;font-size:17px}.shopts small{font-weight:400;font-size:13px;opacity:.8}
+.shopts .ghost{background:var(--line);color:var(--ink);text-shadow:none}
