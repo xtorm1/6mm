@@ -1,5 +1,5 @@
 rules_version = '2';
-// Regras de segurança do 6mm — publicadas automaticamente pelo GitHub (.github/workflows/regras-firestore.yml)
+// Regras de segurança do 6mm — publicadas automaticamente pelo GitHub (.github/workflows/regras-firestore.yml) 
 service cloud.firestore {
   match /databases/{database}/documents {
 
