@@ -1,10 +1,10 @@
 // Eventos: criados só por Equipes e Associações, confirmação de presença e medalhas de destaque
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp,
+  db, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp,
   writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
@@ -189,6 +189,10 @@ function eventForm(ev = null, going = []) {
   const old = ed ? (ev.covers || []).filter(Boolean) : [];
   const v = k => esc(ed ? ev[k] || "" : "");
   modal(ed ? "Editar evento" : "Novo evento", `<form>
+    ${S.admin ? `<fieldset class="ownf"><legend>Organizador (só admin)</legend>
+      <div id="owncur" class="meta" style="margin:0 0 6px"></div>
+      <input id="ownq" autocomplete="off" placeholder="Transferir para: nome da equipe ou @nome">
+      <div id="ownres" class="ownres"></div></fieldset>` : ""}
     <label>Nome do evento<input name="n" required maxlength="120" value="${v("name")}"></label>
     <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
     <label>Campo de jogo (opcional)<select name="fld"><option value="">Nenhum / outro local</option></select><small class="meta">Escolhendo um campo cadastrado, o endereço é preenchido. <a href="#campos" data-close>Cadastrar campo</a></small></label>
@@ -214,6 +218,34 @@ function eventForm(ev = null, going = []) {
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), w = b.querySelector("#cityw");
+    // admin: escolher a Equipe/Associação dona do evento (criar em nome dela ou transferir)
+    let newOwner = null;
+    if (S.admin) {
+      const cur = b.querySelector("#owncur"), q = b.querySelector("#ownq"), res = b.querySelector("#ownres");
+      const showCur = async () => { const id = newOwner?.id || (ed ? ev.author : S.user.uid); const us = newOwner ? { [id]: newOwner } : await getUsers([id]); cur.innerHTML = `Atual: <b>${esc(us[id]?.name || "—")}</b>${newOwner && (!ed || newOwner.id !== ev.author) ? ' <span class="chip o">vai mudar</span>' : ""}`; };
+      showCur();
+      let t = 0;
+      q.oninput = () => {
+        clearTimeout(t);
+        const v = q.value.trim().toLowerCase();
+        if (v.replace("@", "").length < 2) { res.innerHTML = ""; return; }
+        t = setTimeout(async () => {
+          let list = [];
+          try {
+            if (v.startsWith("@")) {
+              const h = await getDoc(doc(db, "handles", v.slice(1)));
+              if (h.exists()) { const us = await getUsers([h.data().uid]); if (us[h.data().uid]) list = [{ id: h.data().uid, ...us[h.data().uid] }]; }
+            } else {
+              const sn = await getDocs(query(collection(db, "users"), where("searchName", ">=", v), where("searchName", "<=", v + "\uf8ff"), orderBy("searchName"), limit(20)));
+              list = sn.docs.map(x => ({ id: x.id, ...x.data() }));
+            }
+          } catch { }
+          list = list.filter(x => x.type === "equipe" || x.type === "associacao");
+          res.innerHTML = list.map(x => `<button type="button" data-own="${esc(x.id)}">${avatar(x)}<span><b>${esc(x.name)}</b><small>${esc(TYPES[x.type])}${x.city ? " · " + esc(x.city) : ""}</small></span></button>`).join("") || '<p class="meta">Nenhuma Equipe ou Associação encontrada.</p>';
+          res.onclick = e => { const bt = e.target.closest("[data-own]"); if (!bt) return; newOwner = list.find(x => x.id === bt.dataset.own); res.innerHTML = ""; q.value = ""; showCur(); };
+        }, 300);
+      };
+    }
     import("./fields.js").then(m => m.listFields()).then(l => {
       const cur = ed ? ev.field || "" : "";
       fm.fld.innerHTML = '<option value="">Nenhum / outro local</option>' + l.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.name)} (${esc(x.uf === "EX" ? x.mun : x.mun + "/" + x.uf)})</option>`).join("");
@@ -252,7 +284,7 @@ function eventForm(ev = null, going = []) {
       }
       btn.disabled = true; btn.textContent = ed ? "Salvando…" : "Criando…";
       try {
-        const owner = ed ? ev.author : S.user.uid;
+        const owner = newOwner?.id || (ed ? ev.author : S.user.uid);
         const covers = [...old];
         if (f.rm2?.checked) covers.splice(1);
         if (f.c1.files[0]) covers[0] = await saveMedia(f.c1.files[0], S.user.uid, 1280);
@@ -274,9 +306,11 @@ function eventForm(ev = null, going = []) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
           dropMedia(old.filter(c => !data.covers.includes(c))); // capas trocadas
           if (f.warn?.checked) going.forEach(u => notify(u, "evedit", ev.id, data.name));
+          if (owner !== ev.author) notify(owner, "evtransfer", ev.id, data.name);
           close(); toast("Evento atualizado!");
         } else {
-          await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
+          const ref = await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
+          if (owner !== S.user.uid) notify(owner, "evtransfer", ref.id, data.name);
           close(); toast("Evento criado!");
         }
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }

@@ -421,3 +421,4 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .shopts{display:grid;gap:10px}.shopts button{display:grid;gap:3px;text-align:left;padding:14px 16px;font-size:17px}.shopts small{font-weight:400;font-size:13px;opacity:.8}
 .shopts .ghost{background:var(--line);color:var(--ink);text-shadow:none}
 .stprev{display:grid;place-items:center;margin:0 0 12px}.stprev img{max-height:56vh;max-width:100%;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.ownf{margin-bottom:12px}.ownres{display:grid;gap:4px;margin-top:6px}.ownres button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px;border-radius:10px;background:var(--line);color:var(--ink);text-shadow:none;border:0}.ownres small{display:block;color:var(--mute)}
