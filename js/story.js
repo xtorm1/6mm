@@ -1,6 +1,6 @@
 // Arte para story (Instagram, WhatsApp Status…): imagem vertical 1080×1920 no visual camuflado do 6mm,
 // entregue pelo menu de compartilhar do celular (ou baixada, quando o aparelho não compartilha arquivos)
-import { toast, mediaSrc } from "./ui.js";
+import { toast, mediaSrc, modal } from "./ui.js";
 
 const W = 1080, H = 1920;
 const C = { ol: "#3b4321", dark: "#1f2a14", tan: "#cdb98d", cream: "#f1ecdc", acc: "#ff6b1a", ink: "#1b1e14", mute: "#5d6150" };
@@ -123,17 +123,23 @@ export async function makeStory(kind, d) {
   return new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
 }
 
+// Gera a imagem e mostra uma prévia. O botão "Compartilhar" usa um toque novo da pessoa:
+// o celular só abre o menu de compartilhar logo depois de um toque (a imagem leva 1–2 s para ficar pronta).
 export async function shareStory(kind, d) {
   toast("Preparando a imagem…", 1800);
-  try {
-    const blob = await makeStory(kind, d);
-    const file = new File([blob], `6mm-story-${Date.now()}.jpg`, { type: "image/jpeg" });
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "6mm" }); } catch (e) { if (e?.name !== "AbortError") throw e; }
-      return;
-    }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast("Imagem baixada! Abra o Instagram, crie um story e escolha a imagem da galeria.", 5000);
-  } catch (e) { toast("Não foi possível gerar a imagem."); }
+  let blob;
+  try { blob = await makeStory(kind, d); } catch { return toast("Não foi possível gerar a imagem."); }
+  if (!blob) return toast("Não foi possível gerar a imagem.");
+  const file = new File([blob], `6mm-story-${Date.now()}.jpg`, { type: "image/jpeg" });
+  const url = URL.createObjectURL(blob);
+  const canFile = !!navigator.canShare?.({ files: [file] });
+  modal("Story pronto", `<div class="stprev"><img src="${url}" alt="Prévia do story"></div>
+    <div class="row" style="justify-content:stretch">${canFile ? '<button class="pri" data-st="share" style="flex:1">📲 Compartilhar</button>' : ""}
+    <button class="ghost" data-st="dl" style="flex:1;background:var(--line);color:var(--ink);text-shadow:none">⬇ Baixar imagem</button></div>
+    <p class="meta" style="margin:8px 0 0">${canFile ? "Escolha <b>Instagram › Story</b> (ou WhatsApp › Status)." : "Depois abra o Instagram, crie um story e escolha a imagem na galeria."}</p>`,
+    b => b.onclick = async e => {
+      const x = e.target.closest("[data-st]")?.dataset.st; if (!x) return;
+      if (x === "share") { try { await navigator.share({ files: [file], title: "6mm" }); } catch (err) { if (err?.name !== "AbortError") toast("Não deu para abrir o compartilhamento. Use Baixar imagem."); } }
+      else { const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); toast("Imagem salva! Escolha-a na galeria ao criar o story.", 4000); }
+    }, () => setTimeout(() => URL.revokeObjectURL(url), 1000));
 }

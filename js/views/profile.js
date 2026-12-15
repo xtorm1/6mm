@@ -197,7 +197,7 @@ export async function renderProfile(el, id, alive) {
         const pick = await new Promise(res => modal("Compartilhar perfil", `<div class="shopts">
           <button class="pri" data-pick="story">📲 Story com a ficha<small>Imagem pronta para Instagram ou WhatsApp Status</small></button>
           <button class="ghost" data-pick="link">🔗 Enviar o link<small>WhatsApp, Direct, Telegram…</small></button></div>`,
-          (bx, close) => bx.onclick = e => { const p = e.target.closest("[data-pick]"); if (p) { close(); res(p.dataset.pick); } }, () => res(null)));
+          (bx, close) => bx.onclick = e => { const p = e.target.closest("[data-pick]"); if (p) { res(p.dataset.pick); close(); } }, () => res(null)));
         if (pick === "story") {
           const tm = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
           import("../story.js").then(m => m.shareStory("perfil", {
