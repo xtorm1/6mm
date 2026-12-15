@@ -108,6 +108,7 @@ function profileFields(type, u = {}, d = {}) {
   const photoLbl = { operador: "Foto de perfil (obrigatória)", equipe: "Logo da Equipe", associacao: "Logo da Associação", lojista: "Logotipo da loja", armeiro: "Logotipo ou foto" }[type];
   const soc = d.socials || {};
   let html = `<label>${nameLbl}<input name="name" required minlength="2" maxlength="60" value="${esc(u.name || "")}"></label>
+    ${type === "operador" ? `<label>Codinome / callsign (opcional)<input name="callsign" maxlength="30" placeholder="Ex.: Urutau 1, Ghost, Bravo" value="${esc(u.callsign || "")}"></label>` : ""}
     <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*" ${type === "operador" && !u.photo ? "required" : ""}></label>
     <fieldset><legend>${LOC_REQ.includes(type) ? `Localização ${{ equipe: "da Equipe", associacao: "da Associação", lojista: "da loja" }[type]}` : "Localização (opcional)"}</legend>
       <label>Estado<select name="uf" ${LOC_REQ.includes(type) ? "required" : ""}>${ufOptions(u.uf || "")}</select></label>
@@ -117,7 +118,6 @@ function profileFields(type, u = {}, d = {}) {
     <label>Capa do perfil (opcional: uma foto larga, de jogo, da equipe ou da loja)${u.cover ? `<span class="covprev">${img(u.cover, "", "Capa atual")}</span>` : ""}<input type="file" name="cover" accept="image/*"></label>
     ${u.cover ? '<label class="inline"><input type="checkbox" name="nocover"> Remover a capa</label>' : ""}`;
   if (type === "operador") html += `
-    <label>Codinome / callsign (opcional)<input name="callsign" maxlength="30" placeholder="Ex.: Urutau 1, Ghost, Bravo" value="${esc(u.callsign || "")}"></label>
     <fieldset><legend>Equipe</legend><label class="inline"><input type="checkbox" name="legionario" ${u.legionario ? "checked" : ""}> Sou <b>Legionário</b></label>
       <p class="meta" style="margin:6px 0 0">Legionário joga sem Equipe. Quem é Legionário não pode ser membro de Equipes. Se você tem equipe, deixe desmarcado e peça a chancela no perfil dela (pode ser mais de uma).</p></fieldset>
     <fieldset><legend>Armeiro</legend><label class="inline"><input type="checkbox" name="armeiro" ${u.armeiro ? "checked" : ""}> Também sou <b>Armeiro</b></label>
