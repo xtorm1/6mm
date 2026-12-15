@@ -3,7 +3,7 @@ import {
   db, doc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, ytEmbed, safeUrl, mapsUrl } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { openCalendar, ufOptions, UF_NOMES } from "./calendar.js";
@@ -18,10 +18,10 @@ export async function renderEvents(el, _, alive) {
   const card = ev => {
     const rs = rsvps[ev.id] || [], going = rs.includes(S.user.uid), mine = ev.author === S.user.uid;
     const covers = (ev.covers || []).filter(Boolean);
-    const past = ev.start?.toMillis?.() < Date.now();
+    const past = endMs(ev) < Date.now();
     return `<article class="card ev">
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
-      <span class="datebox">${esc(fmtFull(ev.start))}</span>${ev.uf ? ` <span class="chip">${esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
+      <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
@@ -49,9 +49,11 @@ export async function renderEvents(el, _, alive) {
   const listen = () => {
     unsub?.();
     const now = Timestamp.now(), col = collection(db, "events");
-    const q = mode === "prox" ? query(col, where("start", ">=", now), orderBy("start"), limit(50)) : query(col, where("start", "<", now), orderBy("start", "desc"), limit(30));
+    const back = Timestamp.fromMillis(Date.now() - 31 * 864e5); // eventos de vários dias que já começaram e ainda não terminaram
+    const q = mode === "prox" ? query(col, where("start", ">=", back), orderBy("start"), limit(80)) : query(col, where("start", "<", now), orderBy("start", "desc"), limit(40));
     unsub = track(onSnapshot(q, async s => {
-      evs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      evs = s.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(e => mode === "prox" ? endMs(e) >= Date.now() : endMs(e) < Date.now());
       await loadRsvps(); if (alive()) draw();
     }, err => { if (alive()) $("#elist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
   };
@@ -83,7 +85,8 @@ function newEvent() {
     <label>Local (endereço)<input name="a" required maxlength="200"></label>
     <label>Estado<select name="uf" required>${ufOptions("")}</select></label>
     <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…"></label>
-    <div class="row" style="justify-content:stretch"><label style="flex:1">Data<input name="dt" type="date" required></label><label style="flex:1">Hora<input name="hr" type="time" required></label></div>
+    <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required></label><label style="flex:1;margin:0">Hora<input name="hr" type="time" required></label></div></fieldset>
+    <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date"></label><label style="flex:1;margin:0">Hora<input name="hr2" type="time"></label></div></fieldset>
     <label>Capa: imagem 1<input name="c1" type="file" accept="image/*" required></label>
     <label>Capa: imagem 2<input name="c2" type="file" accept="image/*"></label>
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300"></label>
@@ -92,13 +95,18 @@ function newEvent() {
       e.preventDefault(); const f = e.target, btn = f.querySelector(".pri");
       const start = new Date(`${f.dt.value}T${f.hr.value}`);
       if (isNaN(start)) return toast("Data ou hora inválida.");
+      let end = null;
+      if (f.dt2.value || f.hr2.value) {
+        end = new Date(`${f.dt2.value || f.dt.value}T${f.hr2.value || "23:59"}`);
+        if (isNaN(end) || end <= start) return toast("O término precisa ser depois do início.");
+      }
       btn.disabled = true; btn.textContent = "Criando…";
       try {
         const covers = [];
         for (const file of [f.c1.files[0], f.c2.files[0]].filter(Boolean)) covers.push(await saveMedia(file, S.user.uid, 1280));
         await addDoc(collection(db, "events"), {
           author: S.user.uid, name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, maps: safeUrl(f.m.value),
-          start: Timestamp.fromDate(start), covers, video: safeUrl(f.v.value), ts: serverTimestamp()
+          start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers, video: safeUrl(f.v.value), ts: serverTimestamp()
         });
         close(); toast("Evento criado!");
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Criar evento"; }

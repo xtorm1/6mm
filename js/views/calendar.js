@@ -1,6 +1,6 @@
 // Calendário de eventos: visão por mês, com filtro geral / por região / por estado
 import { db, collection, query, where, orderBy, getDocs, Timestamp } from "../fb.js";
-import { $, esc, modal, getUsers, toDate } from "../ui.js";
+import { $, esc, modal, getUsers, toDate, fmtRange } from "../ui.js";
 
 export const UFS = {
   "Norte": ["AC", "AM", "AP", "PA", "RO", "RR", "TO"],
@@ -37,7 +37,12 @@ export function openCalendar() {
     const draw = () => {
       $("#cmes", b).textContent = `${MESES[mes]} de ${ano}`;
       const list = filtrados(), porDia = {};
-      list.forEach(e => { const d = toDate(e.start); if (d) (porDia[d.getDate()] ||= []).push(e); });
+      // evento de vários dias aparece em cada dia do período
+      list.forEach(e => {
+        const a = toDate(e.start), z = toDate(e.end) && toDate(e.end) > a ? toDate(e.end) : a; if (!a) return;
+        for (let d = new Date(a.getFullYear(), a.getMonth(), a.getDate()); d <= z; d.setDate(d.getDate() + 1))
+          if (d.getMonth() === mes && d.getFullYear() === ano) (porDia[d.getDate()] ||= []).push(e);
+      });
       const first = new Date(ano, mes, 1).getDay(), dias = new Date(ano, mes + 1, 0).getDate();
       const isHoje = d => d === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
       let cells = ["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<span class="cwd">${x}</span>`).join("");
@@ -47,17 +52,16 @@ export function openCalendar() {
         cells += `<button class="cday ${n ? "has" : ""} ${isHoje(d) ? "today" : ""} ${dia === d ? "sel" : ""}" data-d="${d}" ${n ? "" : "disabled"} aria-label="${d} de ${MESES[mes]}${n ? `, ${n} evento(s)` : ""}">${d}${n ? `<i>${n}</i>` : ""}</button>`;
       }
       $("#cgrid", b).innerHTML = cells;
-      const sel = dia ? (porDia[dia] || []) : list;
-      $("#cday", b).innerHTML = `<h3 class="sub" style="color:var(--ink);text-shadow:none">${dia ? `Eventos em ${dia} de ${MESES[mes]}` : `Eventos em ${MESES[mes]} (${list.length})`}</h3>` +
+      const sel = dia ? (porDia[dia] || []) : list.filter(e => Object.values(porDia).some(l => l.includes(e)));
+      $("#cday", b).innerHTML = `<h3 class="sub" style="color:var(--ink);text-shadow:none">${dia ? `Eventos em ${dia} de ${MESES[mes]}` : `Eventos em ${MESES[mes]} (${sel.length})`}</h3>` +
         (sel.length ? sel.sort((x, y) => toDate(x.start) - toDate(y.start)).map(e => {
-          const d = toDate(e.start);
-          return `<div class="calev"><span class="datebox">${d.getDate()}/${String(d.getMonth() + 1).padStart(2, "0")} · ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+          return `<div class="calev"><span class="datebox">${esc(fmtRange(e.start, e.end))}</span>
             <b>${esc(e.name)}</b><small class="meta">${esc(users[e.author]?.name || "")}${e.uf ? ` · ${esc(UF_NOMES[e.uf] || e.uf)}` : ""}${e.address ? ` · ${esc(e.address)}` : ""}</small></div>`;
         }).join("") : '<p class="meta">Nenhum evento com esse filtro.</p>');
     };
     const load = async () => {
       $("#cgrid", b).innerHTML = '<p class="meta">Carregando…</p>';
-      const ini = Timestamp.fromDate(new Date(ano, mes, 1)), fim = Timestamp.fromDate(new Date(ano, mes + 1, 1));
+      const ini = Timestamp.fromDate(new Date(ano, mes, 1 - 31)), fim = Timestamp.fromDate(new Date(ano, mes + 1, 1)); // inclui eventos longos que começaram no mês anterior
       try {
         const s = await getDocs(query(collection(db, "events"), where("start", ">=", ini), where("start", "<", fim), orderBy("start")));
         evs = s.docs.map(d => ({ id: d.id, ...d.data() }));

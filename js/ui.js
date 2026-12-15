@@ -78,6 +78,22 @@ export function when(t) {
   if (m < 10080) return Math.floor(m / 1440) + " d";
   return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
 }
+// período do evento: "29 a 31 de jan. de 2027 · 08:00 às 17:00" ou um único dia
+export function fmtRange(start, end) {
+  const a = toDate(start), b = toDate(end);
+  if (!a) return "";
+  const hora = d => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (!b || b <= a) return fmtFull(a);
+  const mesmoDia = a.toDateString() === b.toDateString();
+  if (mesmoDia) return `${fmtFull(a)} às ${hora(b)}`;
+  const mes = d => d.toLocaleDateString("pt-BR", { month: "short" });
+  const ano = b.getFullYear();
+  const dias = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
+    ? `${a.getDate()} a ${b.getDate()} de ${mes(b)} de ${ano}`
+    : `${a.getDate()} de ${mes(a)}${a.getFullYear() !== ano ? ` de ${a.getFullYear()}` : ""} a ${b.getDate()} de ${mes(b)} de ${ano}`;
+  return `${dias} · ${hora(a)} às ${hora(b)}`;
+}
+export const endMs = ev => (toDate(ev.end) || toDate(ev.start))?.getTime() ?? 0;
 export const fmtFull = t => { const d = toDate(t); return d ? d.toLocaleString("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
 
 // ---------- imagens (comprimidas e guardadas no Firestore, sem Storage) ----------
