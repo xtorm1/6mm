@@ -82,6 +82,12 @@ export async function renderEvents(el, _, alive) {
 
 const pad = n => String(n).padStart(2, "0");
 const dIn = d => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "";
+// Hora em duas listas (hora e minuto): o relógio do Android cortava o botão "Definir" em alguns celulares
+const timeSel = (n, val, req) => {
+  const [h, m] = (val || "").split(":");
+  const mins = Array.from({ length: 12 }, (_, i) => pad(i * 5)); if (m && !mins.includes(m)) mins.push(m), mins.sort();
+  return `<span class="row" style="margin:0;gap:4px;flex-wrap:nowrap"><select name="${n}h" ${req ? "required" : ""} aria-label="Hora"><option value="">--</option>${Array.from({ length: 24 }, (_, i) => `<option ${pad(i) === h ? "selected" : ""}>${pad(i)}</option>`).join("")}</select><b>:</b><select name="${n}m" aria-label="Minutos">${mins.map(x => `<option ${x === (m || "00") ? "selected" : ""}>${x}</option>`).join("")}</select></span>`;
+};
 const hIn = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
 
 // Formulário único: cria evento novo ou edita um existente (só o autor ou o admin)
@@ -96,8 +102,8 @@ function eventForm(ev = null, going = []) {
     <label>Estado<select name="uf" required>${ufOptions(ed ? ev.uf || "" : "")}</select></label>
     <label>Cidade<span id="cityw"><select name="city" required disabled><option value="">Escolha o estado primeiro</option></select></span></label>
     <label>Link do Google Maps (opcional)<input name="m" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/…" value="${v("maps")}"></label>
-    <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required value="${dIn(st)}"></label><label style="flex:1;margin:0">Hora<input name="hr" type="time" required value="${hIn(st)}"></label></div></fieldset>
-    <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date" value="${dIn(en)}"></label><label style="flex:1;margin:0">Hora<input name="hr2" type="time" value="${hIn(en)}"></label></div>${ed && en ? '<label class="row" style="justify-content:flex-start;margin:6px 0 0"><input type="checkbox" name="noend" style="width:auto"> Remover o término (evento de um dia só)</label>' : ""}</fieldset>
+    <fieldset><legend>Início</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt" type="date" required value="${dIn(st)}"></label><label style="flex:1;margin:0">Hora${timeSel("hr", hIn(st), true)}</label></div></fieldset>
+    <fieldset><legend>Término (opcional, para eventos de mais de um dia ou com hora de fim)</legend><div class="row" style="justify-content:stretch;margin:0"><label style="flex:1;margin:0">Data<input name="dt2" type="date" value="${dIn(en)}"></label><label style="flex:1;margin:0">Hora${timeSel("hr2", hIn(en), false)}</label></div>${ed && en ? '<label class="row" style="justify-content:flex-start;margin:6px 0 0"><input type="checkbox" name="noend" style="width:auto"> Remover o término (evento de um dia só)</label>' : ""}</fieldset>
     ${ed && old.length ? `<p class="meta" style="margin-bottom:4px">Capas atuais (envie uma imagem nova só se quiser trocar):</p><div class="covers ${old.length === 1 ? "one" : ""}">${old.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
     <label>Capa: imagem 1${ed ? " (trocar, opcional)" : ""}<input name="c1" type="file" accept="image/*" ${ed ? "" : "required"}></label>
     <label>Capa: imagem 2${ed ? " (trocar ou adicionar, opcional)" : ""}<input name="c2" type="file" accept="image/*"></label>
@@ -122,11 +128,12 @@ function eventForm(ev = null, going = []) {
     if (fm.uf.value) fillCities(ed ? ev.city || "" : "");
     fm.onsubmit = async e => {
       e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent;
-      const start = new Date(`${f.dt.value}T${f.hr.value}`);
+      const tv = n => f[n + "h"].value ? `${f[n + "h"].value}:${f[n + "m"].value || "00"}` : "";
+      const start = new Date(`${f.dt.value}T${tv("hr")}`);
       if (isNaN(start)) return toast("Data ou hora inválida.");
       let end = null;
-      if (!f.noend?.checked && (f.dt2.value || f.hr2.value)) {
-        end = new Date(`${f.dt2.value || f.dt.value}T${f.hr2.value || "23:59"}`);
+      if (!f.noend?.checked && (f.dt2.value || tv("hr2"))) {
+        end = new Date(`${f.dt2.value || f.dt.value}T${tv("hr2") || "23:59"}`);
         if (isNaN(end) || end <= start) return toast("O término precisa ser depois do início.");
       }
       btn.disabled = true; btn.textContent = ed ? "Salvando…" : "Criando…";
