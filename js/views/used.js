@@ -1,7 +1,7 @@
 // Market › Usados: anúncios de equipamento usado entre pessoas (vencem em 40 dias; dá para renovar)
 import { db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp, Timestamp } from "../fb.js";
 import { S } from "../state.js";
-import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink } from "../ui.js";
+import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, linkify } from "../ui.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 import { report } from "../data.js";
 
@@ -99,7 +99,7 @@ function detail(a, seller, reload) {
     <p class="price" style="font-size:24px;margin:0">${brl(a.price)}</p>
     <p class="meta" style="margin:2px 0 8px"><span class="chip">${esc(CATS[a.cat] || "")}</span><span class="chip">${esc(COND[a.cond] || "")}</span>${a.trade ? '<span class="chip o">🔁 Aceita troca</span>' : ""}${a.status !== "disponivel" ? `<span class="chip ust-${a.status}">${ST[a.status]}</span>` : ""}</p>
     ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(a.fps)}` : ""}</p>` : ""}
-    ${a.desc ? `<p class="txt">${esc(a.desc)}</p>` : ""}
+    ${a.desc ? `<p class="txt">${linkify(a.desc)}</p>` : ""}
     <p class="meta">📍 ${esc(loc(a))} · anunciado ${when(a.ts)}${mineAd ? ` · ${left > 0 ? `vence em ${left} dia${left === 1 ? "" : "s"}` : "vencido"}` : ""}</p>
     ${seller ? userLink(seller) : ""}
     <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${mineAd ? `

@@ -1,7 +1,7 @@
 // Campos de jogo: cadastro (Equipes, Associações e admin), lista por estado, página do campo com os eventos dele
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify } from "../ui.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 
 export const canField = () => S.admin || S.me.type === "equipe" || S.me.type === "associacao";
@@ -57,8 +57,8 @@ export async function renderField(el, id, alive) {
       <h2 style="margin:0">🏞️ ${esc(f.name)}</h2>
       <p class="meta" style="margin:4px 0 8px">${esc(locOf(f))}${f.uf !== "EX" ? " · " + esc(regionOf(f.uf)) : ""}</p>
       ${f.address ? `<p style="margin:0 0 8px">${esc(f.address)} · <a href="${esc(safeUrl(f.maps) || mapsUrl(f.address + " " + locOf(f)))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>` : ""}
-      ${f.desc ? `<p class="txt">${esc(f.desc)}</p>` : ""}
-      ${f.rules ? `<h3 class="sub" style="margin-top:12px">Regras da casa</h3><p class="txt">${esc(f.rules)}</p>` : ""}
+      ${f.desc ? `<p class="txt">${linkify(f.desc)}</p>` : ""}
+      ${f.rules ? `<h3 class="sub" style="margin-top:12px">Regras da casa</h3><p class="txt">${linkify(f.rules)}</p>` : ""}
       <p class="meta" style="margin-top:10px">Cadastrado por</p>${userLink(us[f.author])}
       ${mine || S.admin ? `<div class="row" style="justify-content:flex-start"><button class="ghost" id="fe">Editar</button><button class="x" id="fd">Apagar</button></div>` : ""}
     </article>

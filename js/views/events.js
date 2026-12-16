@@ -4,7 +4,7 @@ import {
   writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES, linkify } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
@@ -17,8 +17,8 @@ const FPS_CLS = [["assault", "Assault/Pistola"], ["dmr", "DMR"], ["sass", "SASS"
 function briefHtml(b = {}) {
   const fps = FPS_CLS.filter(([k]) => b.fps?.[k]);
   return `${b.map ? `<div class="bmap">${img(b.map, "", "Mapa tático")}</div>` : ""}
-    ${b.schedule ? `<h4>Cronograma</h4><ol class="sched">${b.schedule.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-    ${b.rules ? `<h4>Regras do jogo</h4><p class="txt">${esc(b.rules)}</p>` : ""}
+    ${b.schedule ? `<h4>Cronograma</h4><ul class="sched">${b.schedule.split("\n").filter(x => x.trim()).map(x => `<li>${linkify(x)}</li>`).join("")}</ul>` : ""}
+    ${b.rules ? `<h4>Regras do jogo</h4><p class="txt">${linkify(b.rules)}</p>` : ""}
     ${fps.length ? `<h4>Limite de FPS</h4><div class="fpsl">${fps.map(([k, l]) => `<span><b>${l}</b>${esc(b.fps[k])}</span>`).join("")}</div>` : ""}`;
 }
 
@@ -77,7 +77,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${ev.field ? `<a class="chip evtag" href="#campo/${esc(ev.field)}">🏞️ ${esc(ev.fieldName || "Campo")}</a>` : ""}
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
-      ${ev.desc ? `<p class="txt">${esc(ev.desc)}</p>` : ""}
+      ${ev.desc ? `<p class="txt">${linkify(ev.desc)}</p>` : ""}
       ${ytEmbed(ev.video)}
       ${quemVai(rs, users, past)}
       <div class="row" style="justify-content:flex-start">

@@ -4,6 +4,11 @@ import { db, doc, getDoc, setDoc, deleteDoc, collection, serverTimestamp } from 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// texto com links clicáveis (http/https), abrindo em nova aba; o resto continua escapado
+export const linkify = t => esc(t).replace(/\bhttps?:\/\/[^\s<]+/g, u => {
+  const tail = u.match(/[).,;:!?]+$/)?.[0] || "", url = tail ? u.slice(0, -tail.length) : u;
+  return `<a class="xlink" href="${url}" target="_blank" rel="noopener nofollow">${url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 48)}${url.length > 60 ? "…" : ""}</a>${tail}`;
+});
 export const safeUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : "";
 
 export const TYPES = { operador: "Operador", equipe: "Equipe", associacao: "Associação", lojista: "Lojista", armeiro: "Armeiro" };

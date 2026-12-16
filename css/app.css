@@ -441,3 +441,5 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .fpsg label{font-size:18px}
 .patch{font-size:17px;padding:8px 13px}
 .patch svg{width:20px;height:20px}
+.sched{list-style:none;padding-left:0}.sched li{margin:3px 0;padding-left:10px;border-left:3px solid var(--acc)}
+a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
