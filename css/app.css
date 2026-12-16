@@ -460,3 +460,12 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .visitbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px auto 0;background:#f1ecdc;color:#1b1e14;border-left:5px solid var(--acc);border-radius:12px;padding:10px 12px;text-shadow:none;font-size:14px}
 .visitbar .pri{text-decoration:none;padding:8px 14px;font-size:15px;display:inline-grid;place-items:center}
 .explore{display:block;margin:0 auto 14px;background:none;border:0;color:#f1ecdc;font-weight:700;font-size:16px;text-decoration:underline;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+/* ficha: nome e dados sempre abaixo da capa (não sobrepõem a imagem) */
+.ficha .phead{align-items:flex-start}
+.ficha .pinfo{padding-top:54px;padding-right:44px}
+.ficha .pshare{top:58px}
+.ficha .phead{flex-wrap:nowrap}.ficha .pinfo{min-width:0}.ficha .phead h2{overflow-wrap:anywhere}
+.ficha .pinfo{padding-right:0}
+.ficha .phead h2{overflow-wrap:break-word}
+.ficha .pshare{top:-94px;right:10px;background:rgba(0,0,0,.55);color:#f1ecdc;border-color:rgba(241,236,220,.6)}
+@media(max-width:420px){.ficha .phead h2{font-size:26px}.ficha .avbig{width:84px;height:84px}}
