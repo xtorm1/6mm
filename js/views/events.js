@@ -225,7 +225,7 @@ function eventForm(ev = null, going = [], cl = false) {
     <fieldset><legend>Tipo de jogo (vale para o ranking de assiduidade)</legend><div class="seg tipoev">
       <label><input type="radio" name="tipo" value="operacao" ${ed && isOp(ev) ? "checked" : ""} required><span>⚔️ Operação<small>mínimo de 3 horas de jogo</small></span></label>
       <label><input type="radio" name="tipo" value="aberto" ${ed && !isOp(ev) ? "checked" : ""}><span>🎯 Jogo Aberto<small>jogo mais simples, sem critério</small></span></label></div></fieldset>
-    <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
+    <label>Descrição (regras gerais)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
     <label>Campo de jogo (opcional)<select name="fld"><option value="">Nenhum / outro local</option></select><small class="meta">Escolhendo um campo cadastrado, o endereço é preenchido. <a href="#campos" data-close>Cadastrar campo</a></small></label>
     <label>Local (endereço)<input name="a" required maxlength="200" value="${v("address")}"></label>
     <label>Estado<select name="uf" required>${ufOptions(ed ? ev.uf || "" : "")}</select></label>
