@@ -13,9 +13,11 @@ import { mountPosts } from "./feed.js";
 
 // Briefing: mapa tático, cronograma, regras e FPS por classe
 // limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
+// magazines: cada tipo de arma separado (pistola e assault têm limites bem diferentes)
+const MAG_CLS = [["assault", "Assault"], ["pistola", "Pistola"], ["dmr", "DMR"], ["sass", "SASS"], ["sniper", "Sniper"], ["suport", "Suport"], ["lmg", "LMG"], ["minigun", "Minigun"]];
 const FPS_CLS = [["assault", "Assault/Pistola"], ["dmr", "DMR"], ["sass", "SASS"], ["sniper", "Sniper"], ["suport", "Suport/LMG/Minigun"]];
 function briefHtml(b = {}) {
-  const fps = FPS_CLS.filter(([k]) => b.fps?.[k]), mags = FPS_CLS.filter(([k]) => b.mags?.[k]);
+  const fps = FPS_CLS.filter(([k]) => b.fps?.[k]), mags = MAG_CLS.filter(([k]) => b.mags?.[k]);
   return `${b.map ? `<div class="bmap">${img(b.map, "", "Mapa tático")}</div>` : ""}
     ${b.schedule ? `<h4>Cronograma</h4><ul class="sched">${b.schedule.split("\n").filter(x => x.trim()).map(x => `<li>${linkify(x)}</li>`).join("")}</ul>` : ""}
     ${b.rules ? `<h4>Regras do jogo</h4><p class="txt">${linkify(b.rules)}</p>` : ""}
@@ -217,7 +219,7 @@ function eventForm(ev = null, going = []) {
       <label>Regras do jogo<textarea name="br" rows="4" maxlength="2000" placeholder="Distância mínima de engajamento, regra de morte, uso de granadas…">${esc(ed ? ev.briefing?.rules || "" : "")}</textarea></label>
       <fieldset><legend>Limite de FPS por classe (opcional)</legend><div class="fpsg">${FPS_CLS.map(([k, l]) => `<label>${l}<input name="fps_${k}" maxlength="40" placeholder="Ex.: 400 FPS / 1,5 J" value="${esc(ed ? ev.briefing?.fps?.[k] || "" : "")}"></label>`).join("")}</div></fieldset>
       <fieldset><legend>Magazines por classe (opcional)</legend><p class="meta" style="margin:0 0 6px">Quantidade de magazines e de munições (BBs) por magazine.</p>
-        <div class="magg">${FPS_CLS.map(([k, l]) => `<div class="magrow"><b>${l}</b><label>Magazines<input name="mg_${k}" type="number" min="0" max="99" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.n ?? "" : "")}"></label><label>BBs por mag.<input name="mb_${k}" type="number" min="0" max="9999" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.bb ?? "" : "")}"></label></div>`).join("")}</div></fieldset>
+        <div class="magg">${MAG_CLS.map(([k, l]) => `<div class="magrow"><b>${l}</b><label>Magazines<input name="mg_${k}" type="number" min="0" max="99" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.n ?? "" : "")}"></label><label>BBs por mag.<input name="mb_${k}" type="number" min="0" max="9999" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.bb ?? "" : "")}"></label></div>`).join("")}</div></fieldset>
     </details>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
@@ -304,7 +306,7 @@ function eventForm(ev = null, going = []) {
         if (f.bm.files[0]) map = await saveMedia(f.bm.files[0], S.user.uid, 1600);
         const fps = {}; FPS_CLS.forEach(([k]) => { const x = f["fps_" + k].value.trim(); if (x) fps[k] = x; });
         const mags = {};
-        FPS_CLS.forEach(([k]) => { const n = f["mg_" + k].value, bb = f["mb_" + k].value; if (n || bb) mags[k] = { n: n ? Number(n) : null, bb: bb ? Number(bb) : null }; });
+        MAG_CLS.forEach(([k]) => { const n = f["mg_" + k].value, bb = f["mb_" + k].value; if (n || bb) mags[k] = { n: n ? Number(n) : null, bb: bb ? Number(bb) : null }; });
         const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps, mags };
         data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length || Object.keys(mags).length ? br : null;
         if (oldMap && oldMap !== map) dropMedia([oldMap]);
