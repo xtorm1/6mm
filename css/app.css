@@ -477,3 +477,7 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .sfield{display:flex;align-items:center;gap:10px;text-decoration:none}.sfield .fic{width:42px;height:42px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:22px;flex:none}.sfield b{display:block}.sfield small{color:var(--mute)}
 @media(max-width:719px){main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
 .smore{text-align:center;padding:14px}
+/* espaço no fim da tela para o último item não ficar atrás do menu de baixo
+   (o ".wrap" zerava o padding de baixo do main) */
+#view{padding-top:18px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+@media(min-width:720px){#view{padding-bottom:60px}}
