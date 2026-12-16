@@ -1,7 +1,7 @@
 // Market › Usados: anúncios de equipamento usado entre pessoas (vencem em 40 dias; dá para renovar)
-import { db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp, Timestamp } from "../fb.js";
+import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp, Timestamp } from "../fb.js";
 import { S } from "../state.js";
-import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, linkify } from "../ui.js";
+import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, linkify, SHARE_ICON, shareLink } from "../ui.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 import { report } from "../data.js";
 
@@ -19,7 +19,7 @@ const daysLeft = a => Math.ceil((expMs(a) - Date.now()) / 864e5);
 const loc = a => a.uf === "EX" ? a.mun : a.mun ? `${a.mun}/${a.uf}` : a.uf || "";
 const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function mountUsed(box, alive) {
+export function mountUsed(box, alive, openId = "") {
   let all = [], mine = [], users = {};
   const f = { cat: "", where: S.me.uf ? "u:" + S.me.uf : "", cond: "", max: "", troca: false, sis: "", q: "", sort: "rec", meus: false };
   box.innerHTML = `<div class="ufilt">
@@ -55,11 +55,11 @@ export function mountUsed(box, alive) {
   };
   const card = a => {
     const left = daysLeft(a), venc = left <= 0;
-    return `<button class="card ucard" data-u="${esc(a.id)}">
+    return `<div class="ucw"><button class="ushare" data-ush="${esc(a.id)}" aria-label="Compartilhar anúncio" title="Compartilhar anúncio">${SHARE_ICON}</button><button class="card ucard" data-u="${esc(a.id)}">
       <div class="upic">${a.media?.[0] ? img(a.media[0], "", a.title) : '<span>📦</span>'}${a.status !== "disponivel" ? `<em class="ust ${a.status}">${ST[a.status]}</em>` : venc ? '<em class="ust vencido">Vencido</em>' : ""}</div>
       <b class="price">${brl(a.price)}</b><span class="ut">${esc(a.title)}</span>
       <small>${esc(COND[a.cond] || "")}${a.trade ? " · 🔁 troca" : ""}</small><small>📍 ${esc(loc(a))}</small>
-      ${f.meus ? `<small class="${left <= 7 ? "uexp" : ""}">${venc ? "Vencido — renove" : `Vence em ${left} dia${left === 1 ? "" : "s"}`}</small>` : ""}</button>`;
+      ${f.meus ? `<small class="${left <= 7 ? "uexp" : ""}">${venc ? "Vencido — renove" : `Vence em ${left} dia${left === 1 ? "" : "s"}`}</small>` : ""}</button></div>`;
   };
 
   async function load() {
@@ -72,6 +72,13 @@ export function mountUsed(box, alive) {
       mine = m.docs.map(d => ({ id: d.id, ...d.data() }));
       users = await getUsers([...new Set(all.map(a => a.author))]);
       if (alive()) draw();
+      // link compartilhado (#market/usados/ID): abre o anúncio direto
+      if (openId && alive()) {
+        const id = openId; openId = "";
+        let a = [...mine, ...all].find(x => x.id === id);
+        if (!a) { const d = await getDoc(doc(db, "used", id)).catch(() => null); if (d?.exists()) { a = { id, ...d.data() }; Object.assign(users, await getUsers([a.author])); } }
+        if (a) detail(a, users[a.author], load); else toast("Este anúncio não existe mais.");
+      }
     } catch (e) { if (alive()) $("#ulist").innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
   }
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
@@ -85,12 +92,16 @@ export function mountUsed(box, alive) {
   on("#utroca", "click", e => { f.troca = !f.troca; e.target.classList.toggle("on", f.troca); draw(); });
   on("#umeus", "click", e => { f.meus = !f.meus; e.target.classList.toggle("on", f.meus); draw(); });
   on("#ulist", "click", e => {
+    const sh = e.target.closest("[data-ush]");
+    if (sh) { const a = [...mine, ...all].find(x => x.id === sh.dataset.ush); if (a) shareUsed(a); return; }
     const b = e.target.closest("[data-u]"); if (!b) return;
     const a = [...mine, ...all].find(x => x.id === b.dataset.u); if (a) detail(a, users[a.author], load);
   });
   load();
   return { add: () => usedForm(null, load) };
 }
+
+const shareUsed = a => shareLink(a.title + " · 6mm Market", `📦 ${a.title} · ${brl(a.price)}\n${COND[a.cond] || ""}${a.trade ? " · aceita troca" : ""} · 📍 ${loc(a)}\nVeja o anúncio no 6mm Market:`, `#market/usados/${a.id}`);
 
 function detail(a, seller, reload) {
   const mineAd = a.author === S.user.uid, left = daysLeft(a);
@@ -109,6 +120,7 @@ function detail(a, seller, reload) {
       ${a.status !== "vendido" ? '<button class="ghost" data-x="vendido">✓ Vendido</button>' : ""}
       <button class="ghost" data-x="edit">Editar</button><button class="x" data-x="del">Apagar</button>`
       : `${a.status !== "vendido" ? '<button class="pri" data-x="chat">💬 Tenho interesse</button>' : ""}<button class="x" data-x="rep">Denunciar</button>`}
+      <button class="ghost" data-x="share" style="display:inline-flex;align-items:center;gap:6px">${SHARE_ICON} Compartilhar</button>
       ${S.admin && !mineAd ? '<button class="x" data-x="del">Apagar (admin)</button>' : ""}</div>`, (b, close) => {
     b.onclick = async e => {
       const x = e.target.closest("[data-x]")?.dataset.x; if (!x) return;
@@ -118,6 +130,7 @@ function detail(a, seller, reload) {
           try { sessionStorage.setItem("6mm:draft:" + a.author, `Olá! Tenho interesse no seu anúncio "${a.title}" (${brl(a.price)}) no 6mm. Ainda está disponível?`); } catch { }
           close(); location.hash = "#msg/" + a.author; return;
         }
+        if (x === "share") return shareUsed(a);
         if (x === "rep") { close(); return report("used", a.id, a.author); }
         if (x === "edit") { close(); return usedForm(a, reload); }
         if (x === "del") { if (!await confirmBox("Apagar este anúncio?", "Apagar")) return; await deleteDoc(ref); dropMedia(a.media); toast("Anúncio apagado."); }

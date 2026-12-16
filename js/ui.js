@@ -217,3 +217,11 @@ export function ytId(url) {
 }
 export const ytEmbed = url => { const id = ytId(url); return id ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="Vídeo" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ""; };
 export const mapsUrl = addr => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr || "");
+
+// ---------- compartilhar (menu do celular; sem ele, abre o WhatsApp) ----------
+export const SHARE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+export async function shareLink(title, text, hash) {
+  const url = `${location.origin}${location.pathname}${hash}`;
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
+}
