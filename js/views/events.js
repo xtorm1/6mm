@@ -12,7 +12,8 @@ const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 import { mountPosts } from "./feed.js";
 
 // Briefing: mapa tático, cronograma, regras e FPS por classe
-const FPS_CLS = [["assault", "Assault"], ["dmr", "DMR"], ["sniper", "Sniper"], ["suport", "Suport"]];
+// limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
+const FPS_CLS = [["assault", "Assault/Pistola"], ["dmr", "DMR"], ["sass", "SASS"], ["sniper", "Sniper"], ["suport", "Suporte/LMG"]];
 function briefHtml(b = {}) {
   const fps = FPS_CLS.filter(([k]) => b.fps?.[k]);
   return `${b.map ? `<div class="bmap">${img(b.map, "", "Mapa tático")}</div>` : ""}

@@ -430,3 +430,4 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .hero .login{margin:0 0 10px;text-align:left}
 .hstats{margin:0 0 14px}
 .hevs{margin:0 0 14px}
+.fpsl span:last-child:nth-child(odd){grid-column:1/-1}
