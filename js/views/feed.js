@@ -392,8 +392,9 @@ export async function renderFeed(el, _, alive) {
   $("#kf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; kf = b.dataset.k; $$on("#kf", el, b); fcount(); show(); };
   $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); fcount(); show(); };
   const comp = $("#comp", el);
+  if (S.visitor) comp.hidden = true; // visitante só lê
   // "Marcar evento": jogos em que a pessoa confirmou presença → vai para o álbum do evento
-  myRecentEvents().then(ok => {
+  if (!S.visitor) myRecentEvents().then(ok => {
     if (!ok.length || !alive()) return;
     comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
     comp.ev.hidden = false;

@@ -50,7 +50,7 @@ service cloud.firestore {
     }
     // users: cartão público (nome, foto, tipo, cidade). O tipo não muda depois de criado.
     match /users/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && id == uid()
         && request.resource.data.type in ['operador', 'equipe', 'associacao', 'lojista', 'armeiro']
         && str(request.resource.data.name, 2, 60) && request.resource.data.private is bool
@@ -66,13 +66,13 @@ service cloud.firestore {
     }
     // details: informações completas. Perfil privado: só quem se segue mutuamente.
     match /details/{id} {
-      allow read: if signed() && (id == uid() || isAdmin() || mutual(id) || get(/databases/$(database)/documents/users/$(id)).data.private == false);
+      allow read: if get(/databases/$(database)/documents/users/$(id)).data.private == false || (signed() && (id == uid() || isAdmin() || mutual(id)));
       allow write: if active() && id == uid();
       allow delete: if isAdmin();
     }
     // imagens comprimidas (substituem o Storage no plano gratuito)
     match /media/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && request.resource.data.owner == uid() && request.resource.data.data is string
         && request.resource.data.data.size() < 900000 && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,.*');
       allow delete: if signed() && (resource.data.owner == uid() || isAdmin());
@@ -97,7 +97,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(t)).data.private == false;
     }
     match /follows/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && id == request.resource.data.a + '_' + request.resource.data.b && (
         (uid() == request.resource.data.b && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.a + '_' + uid())))
         || (uid() == request.resource.data.a && exists(/databases/$(database)/documents/followRequests/$(request.resource.data.b + '_' + uid())))
@@ -116,7 +116,7 @@ service cloud.firestore {
     }
     function isTL(team) { return get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
     match /chancelas/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && ((request.resource.data.from == uid() && request.resource.data.status == 'pending'
         && id == request.resource.data.kind + '_' + uid() + '_' + request.resource.data.to
         && (validPair(request.resource.data.kind, myType(), get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type)
@@ -134,7 +134,7 @@ service cloud.firestore {
 
     // ---------- publicações ----------
     match /posts/{id} {
-      allow read: if signed() && (resource.data.visibility == 'public' || resource.data.author == uid() || isAdmin() || mutual(resource.data.author));
+      allow read: if resource.data.visibility == 'public' || (signed() && (resource.data.author == uid() || isAdmin() || mutual(resource.data.author)));
       allow create: if active() && verified() && hasProfile() && request.resource.data.author == uid()
         && request.resource.data.visibility in ['public', 'private']
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
@@ -148,7 +148,7 @@ service cloud.firestore {
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
 
       match /comments/{cid} {
-        allow read: if signed();
+        allow read: if signed() || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public';
         allow create: if active() && verified() && request.resource.data.author == uid() && str(request.resource.data.text, 1, 1000) && isNow(request.resource.data.ts);
         // apaga: quem comentou, o autor da publicação ou o administrador
         allow delete: if signed() && (resource.data.author == uid() || get(/databases/$(database)/documents/posts/$(id)).data.author == uid() || isAdmin());
@@ -170,14 +170,14 @@ service cloud.firestore {
 
     match /events/{id} {
       // quem ainda não entrou vê só os próximos jogos na tela de entrada (no máximo 6 por consulta)
-      allow get: if signed();
-      allow list: if signed() || request.query.limit <= 6;
+      allow get: if true;
+      allow list: if true;
       allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
         && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
       match /rsvps/{u} {
-        allow read: if signed();
+        allow read: if true; // modo visitante: aberto para leitura
         allow create, delete: if active() && u == uid();
       }
     }
@@ -185,7 +185,7 @@ service cloud.firestore {
     // ---------- medalhas e brasões ----------
     // campos de jogo: cadastrados por Equipes e Associações
     match /fields/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
         && str(request.resource.data.name, 2, 80) && request.resource.data.photos.size() <= 3;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid()
@@ -195,14 +195,14 @@ service cloud.firestore {
 
     // "Meu equipamento": mesma privacidade dos detalhes do perfil
     match /loadouts/{id} {
-      allow read: if signed() && (id == uid() || isAdmin() || mutual(id) || get(/databases/$(database)/documents/users/$(id)).data.private == false);
+      allow read: if get(/databases/$(database)/documents/users/$(id)).data.private == false || (signed() && (id == uid() || isAdmin() || mutual(id)));
       allow write: if active() && id == uid() && request.resource.data.items is list && request.resource.data.items.size() <= 20;
       allow delete: if signed() && id == uid();
     }
 
     // avaliações de lojas e armeiros: uma por pessoa, só de quem comprou ou usou o serviço
     match /reviews/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create, update: if active() && verified() && request.resource.data.author == uid()
         && id == uid() + '_' + request.resource.data.target && request.resource.data.target != uid()
         && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
@@ -219,14 +219,14 @@ service cloud.firestore {
         && d.status in ['disponivel', 'reservado', 'vendido'] && d.exp is timestamp && d.exp <= request.time + duration.value(41, 'd');
     }
     match /used/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && verified() && request.resource.data.author == uid() && usedOk();
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid() && usedOk();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
     }
 
     match /awards/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && request.resource.data.by == uid() && (
         (request.resource.data.kind == 'evento'
           // o criador do evento premia qualquer Operador, mesmo sem confirmação de presença
@@ -240,7 +240,7 @@ service cloud.firestore {
 
     // ---------- lojistas e armeiros ----------
     match /products/{id} {
-      allow read: if signed();
+      allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && verified() && request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp())
         && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();

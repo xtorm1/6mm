@@ -3,7 +3,7 @@ import {
   configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
 } from "./fb.js";
 import { S } from "./state.js";
-import { $, esc, errMsg, hydrate, toast } from "./ui.js";
+import { $, esc, errMsg, hydrate, toast, modal } from "./ui.js";
 import { renderLogin, renderOnboarding, renderEditProfile } from "./views/auth.js";
 import { renderFeed, renderPost } from "./views/feed.js";
 import { renderProfile } from "./views/profile.js";
@@ -46,6 +46,11 @@ export function drawNav() {
   const quick = $("#quick");
   if (!S.me) { nav.hidden = true; if (quick) quick.hidden = true; return; }
   const cur = location.hash.slice(1).split("/")[0] || "feed";
+  if (S.visitor) {
+    nav.innerHTML = [["feed", "Feed"], ["eventos", "Eventos"], ["market", "Market"]].map(([k, l]) => `<a href="#${k}" ${cur === k ? 'aria-current="page"' : ""}>${svg(k)}<span>${l}</span></a>`).join("")
+      + `<a href="#entrar" ${cur === "entrar" ? 'aria-current="page"' : ""}>${svg("perfil")}<span>Entrar</span></a>`;
+    nav.hidden = false; if (quick) quick.hidden = true; return;
+  }
   nav.innerHTML = TABS.map(([k, l]) => {
     const href = k === "perfil" ? "#perfil/" + S.user.uid : "#" + k;
     const on = cur === k || (k === "feed" && (cur === "post" || cur === "tag")) || (k === "eventos" && (cur === "evento" || cur === "campos" || cur === "campo")) || (k === "market" && cur === "produtos") || (k === "perfil" && (cur === "editar" || cur === "admin"));
@@ -71,6 +76,13 @@ export async function route() {
   }
   const [r, ...rest] = location.hash.slice(1).split("/");
   const arg = decodeURIComponent(rest.join("/"));
+  if (S.visitor && (r === "entrar" || (r && !VISIT_OK.has(r)) || (r === "perfil" && !arg))) {
+    S.rt++; drawNav(); scrollTo(0, 0);
+    view.onclick = null; view.onsubmit = null; view.onchange = null;
+    renderLogin(view);
+    if (r !== "entrar") setTimeout(() => toast("Entre ou crie sua conta para usar essa parte do 6mm."), 200);
+    return;
+  }
   const token = ++S.rt, alive = () => S.rt === token;
   drawNav();
   view.onclick = null; view.onsubmit = null; view.onchange = null;
@@ -132,6 +144,40 @@ try {
 } catch { }
 try { const c = new URLSearchParams(location.search).get("c"); if (c && /^[A-Za-z0-9]{20,40}$/.test(c)) { localStorage.setItem("6mm:convite", c); history.replaceState(null, "", location.pathname + location.hash); } } catch { }
 
+// ---------- modo visitante: navega por tudo que é público, sem interagir ----------
+const VISIT_OK = new Set(["feed", "post", "perfil", "tag", "eventos", "evento", "campos", "campo", "market", "produtos"]);
+export function enterVisitor() {
+  S.visitor = true; S.user = { uid: "visitante" }; S.admin = false;
+  S.me = { id: "visitante", type: "visitante", name: "Visitante", going: [], private: false };
+  if (!$("#visitbar")) {
+    const bar = document.createElement("div");
+    bar.id = "visitbar"; bar.className = "wrap visitbar";
+    bar.innerHTML = `<span>👀 Você está vendo o 6mm como <b>visitante</b>.</span><a class="pri" href="#entrar">Entrar ou criar conta</a>`;
+    view.before(bar);
+  }
+  if (!location.hash || location.hash === "#entrar") location.hash = "#feed"; else route();
+}
+function askLogin(msg) {
+  modal("Entre no 6mm", `<p>${esc(msg || "Para curtir, comentar, seguir, confirmar presença e mandar mensagens, entre ou crie sua conta. É grátis!")}</p>
+    <div class="row"><button class="ghost" data-close>Agora não</button><a class="pri" href="#entrar" data-close style="display:inline-grid;place-items:center;text-decoration:none">Entrar ou criar conta</a></div>`);
+}
+// no modo visitante, botões de interação pedem login em vez de agir
+const BLOCK = ['article [data-pick]', "[data-emo]", "[data-cm]", "[data-go]", '[data-act]:not([data-act="shareprof"])', "[data-del]", "[data-delcm]", "[data-delpost]", "[data-delprod]",
+  "[data-edit]", "[data-editpost]", "[data-award]", "[data-rep]", "[data-repprod]", "[data-fa]", "[data-fd]", "[data-ch]", "[data-ca]", "[data-cd]", "[data-rev]", "[data-gedit]", "[data-gdel]",
+  "[data-gadd]", "[data-newev]", "#ne", "#np", "#nf", "#fe", "#fd", '[data-x="chat"]', '[data-x="rep"]', "[data-revdel]"].join(",");
+document.addEventListener("click", e => {
+  if (!S.visitor) return;
+  const b = e.target.closest?.(BLOCK); if (!b || b.closest(".hero")) return;
+  e.preventDefault(); e.stopImmediatePropagation(); askLogin();
+}, true);
+document.addEventListener("submit", e => {
+  if (!S.visitor || e.target.closest(".hero")) return;
+  e.preventDefault(); e.stopImmediatePropagation(); askLogin();
+}, true);
+document.addEventListener("focusin", e => {
+  if (S.visitor && e.target.closest?.("form.cf") && e.target.matches("input,textarea")) { e.target.blur(); askLogin("Para comentar, entre ou crie sua conta. É grátis!"); }
+});
+
 export function enterApp(me) {
   S.me = me;
   try { localStorage.setItem("6mm:volta", "1"); } catch { }
@@ -140,7 +186,7 @@ export function enterApp(me) {
   if (!S.me.handle) autoHandle().catch(() => { });
   drawVerify();
   stopGlobal(); startGlobal();
-  if (!location.hash) location.hash = "#feed"; else route();
+  if (!location.hash || location.hash === "#entrar") location.hash = "#feed"; else route();
 }
 
 // link curto automático: cria o @ uma única vez, a partir do codinome (ou do nome); depois só muda se a pessoa trocar
@@ -209,7 +255,13 @@ if (!configured) {
 } else {
   onAuthStateChanged(auth, async user => {
     stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove(); $("#eve")?.remove(); document.querySelector(".hnote")?.remove();
-    if (!user) { nav.hidden = true; $("#quick").hidden = true; renderLogin(view); return; }
+    S.visitor = false; $("#visitbar")?.remove();
+    if (!user) {
+      // sem conta: links diretos (perfil, post, evento…) abrem no modo visitante; a tela inicial é a de entrada
+      const r = location.hash.slice(1).split("/")[0];
+      if (r && r !== "entrar" && (VISIT_OK.has(r) || r.startsWith("@"))) return enterVisitor();
+      nav.hidden = true; $("#quick").hidden = true; renderLogin(view); return;
+    }
     view.innerHTML = '<p class="meta">Entrando…</p>';
     try {
       const [b, u, a] = await Promise.all([

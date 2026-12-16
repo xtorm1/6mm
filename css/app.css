@@ -457,3 +457,6 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .covers img{cursor:zoom-in}
 .covers.one{border-radius:12px 12px 0 0}.covers.one img{border-radius:0!important}
 .magg{display:grid;gap:8px}.magrow{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}.magrow b{grid-column:1/-1;font-size:16px}.magrow label{font-size:14px;margin:0}
+.visitbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px auto 0;background:#f1ecdc;color:#1b1e14;border-left:5px solid var(--acc);border-radius:12px;padding:10px 12px;text-shadow:none;font-size:14px}
+.visitbar .pri{text-decoration:none;padding:8px 14px;font-size:15px;display:inline-grid;place-items:center}
+.explore{display:block;margin:0 auto 14px;background:none;border:0;color:#f1ecdc;font-weight:700;font-size:16px;text-decoration:underline;text-shadow:0 1px 4px rgba(0,0,0,.6)}

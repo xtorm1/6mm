@@ -6,7 +6,7 @@ import {
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
-import { enterApp } from "../app.js";
+import { enterApp, enterVisitor } from "../app.js";
 import { notify } from "../data.js";
 import { ufOptions, regionOf, bindCityPicker } from "../geo.js";
 
@@ -72,10 +72,12 @@ export function renderLogin(el) {
       <button class="gbtn gfull" id="g">${G}Continuar com Google</button>
       <div class="hstats" id="hstats" hidden></div>
       <div class="hevs" id="hevs" hidden></div>
+      ${S.visitor ? "" : '<button class="explore" id="explore">👀 Só quero dar uma olhada →</button>'}
       <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
     </section>`;
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = mode === b.dataset.m ? null : b.dataset.m; draw(); $("#ef", el)?.e.focus(); });
     heroData(el);
+    $("#explore", el)?.addEventListener("click", () => { location.hash = "#feed"; enterVisitor(); });
     $("#ef", el)?.addEventListener("submit", async e => {
       e.preventDefault(); const f = e.target, b = f.querySelector(".pri"); b.disabled = true;
       try {

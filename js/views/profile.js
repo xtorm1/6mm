@@ -244,7 +244,7 @@ export async function renderProfile(el, id, alive) {
         else modal("Instalar o 6mm", `<p>No iPhone: toque em <b>Compartilhar</b> (o quadrado com a seta) no Safari e depois em <b>Adicionar à Tela de Início</b>.</p><div class="row"><button class="pri" data-close>Entendi</button></div>`);
         return;
       }
-      else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) await signOut(auth); return; }
+      else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) { history.replaceState(null, "", "#entrar"); await signOut(auth); } return; }
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {
         const [op, kind, from, to] = b.dataset.ch.split("/");
