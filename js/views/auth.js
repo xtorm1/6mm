@@ -36,7 +36,7 @@ async function heroData(el) {
     if (h.exists() && el.isConnected) {
       const d = h.data(), n = v => Number(v || 0).toLocaleString("pt-BR");
       // só mostra números que já são maiores que zero
-      const st = [[d.ops, "operadores"], [d.equipes, "equipes"], [d.proximos ?? d.eventosMes, "jogos marcados"]].filter(([v]) => Number(v) > 0);
+      const st = [[d.ops, d.ops == 1 ? "operador" : "operadores"], [d.equipes, d.equipes == 1 ? "equipe" : "equipes"], [d.proximos ?? d.eventosMes, (d.proximos ?? d.eventosMes) == 1 ? "jogo marcado" : "jogos marcados"]].filter(([v]) => Number(v) > 0);
       if (st.length) {
         $("#hstats", el).style.gridTemplateColumns = `repeat(${st.length},1fr)`;
         $("#hstats", el).innerHTML = st.map(([v, l]) => `<div><b>${n(v)}</b><small>${l}</small></div>`).join("");
@@ -45,61 +45,57 @@ async function heroData(el) {
     }
   } catch { }
   try {
-    const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.now()), orderBy("start"), limit(3)));
+    const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.now()), orderBy("start"), limit(1)));
     if (s.empty || !el.isConnected) return;
-    $("#hevs", el).innerHTML = `<h3>Próximos jogos</h3>` + s.docs.map(d => { const e = d.data(); return `<div><b>${esc(e.name)}</b><small>${esc(fmtRange(e.start))}${e.city ? " · " + esc(e.city) + (e.uf && e.uf !== "EX" && !e.city.includes("/") ? "/" + esc(e.uf) : "") : ""}</small></div>`; }).join("");
+    $("#hevs", el).innerHTML = `<h3>Próximo jogo</h3>` + s.docs.map(d => { const e = d.data(); return `<div><b>${esc(e.name)}</b><small>${esc(fmtRange(e.start))}${e.city ? " · " + esc(e.city) + (e.uf && e.uf !== "EX" && !e.city.includes("/") ? "/" + esc(e.uf) : "") : ""}</small></div>`; }).join("");
     $("#hevs", el).hidden = false;
   } catch { }
 }
 
 export function renderLogin(el) {
-  let mode = localStorage.getItem("6mm:volta") ? "in" : "up";
+  // modelo: frase, [Criar conta | Entrar] na mesma linha, Google; o formulário só abre ao tocar
+  let mode = null;
+  const G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
   const draw = () => {
     el.innerHTML = `<section class="hero">
       <h1>Sua equipe, seus jogos, <em>suas conquistas.</em></h1>
-      <p>A rede social de quem joga Airsoft: operadores, equipes, associações, lojistas e armeiros num lugar só.</p>
+      <div class="authrow"><button class="pri ${mode === "up" ? "sel" : ""}" data-m="up">Criar conta grátis</button><button class="alt ${mode === "in" ? "sel" : ""}" data-m="in">Entrar</button></div>
+      ${mode ? `<div class="login card" id="lcard">
+        <form id="ef">
+          <label>E-mail<input name="e" type="email" autocomplete="email" required></label>
+          <label>Senha<input name="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
+          ${mode === "up" ? `<label class="terms"><input type="checkbox" name="t" required><span>${esc(TERMS)}</span></label>` : ""}
+          <button class="pri cta">${mode === "in" ? "Entrar" : "Criar conta grátis"}</button>
+        </form>
+        ${mode === "in" ? '<button class="x" id="forgot">Esqueci minha senha</button>' : ""}
+      </div>` : ""}
+      <button class="gbtn gfull" id="g">${G}Continuar com Google</button>
       <div class="hstats" id="hstats" hidden></div>
-      <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
       <div class="hevs" id="hevs" hidden></div>
-    </section>
-    <div class="login card" id="lcard">
-      <h2 style="font:700 28px 'Barlow Condensed',sans-serif;text-transform:uppercase">${mode === "in" ? "Entrar" : "Criar conta"}</h2>
-      <p class="meta">Operadores, equipes, associações, lojistas e armeiros num só lugar.</p>
-      <form id="ef">
-        <label>E-mail<input name="e" type="email" autocomplete="email" required></label>
-        <label>Senha<input name="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
-        ${mode === "up" ? `<label class="terms"><input type="checkbox" name="t" required><span>${esc(TERMS)}</span></label>` : ""}
-        <button class="pri cta">${mode === "in" ? "Entrar" : "Criar conta grátis"}</button>
-      </form>
-      ${mode === "in" ? '<button class="x" id="forgot">Esqueci minha senha</button>' : ""}
-      <p class="or">ou</p>
-      <button class="ghost gbtn" id="g"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar com Google</button>
-      <button class="ghost gbtn" id="fbk"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Continuar com Facebook</button>
-      <p class="meta" style="text-align:center;margin-top:14px">${mode === "in" ? 'Ainda não tem conta? <button class="x" id="sw">Criar conta</button>' : 'Já tem conta? <button class="x" id="sw">Entrar</button>'}</p>
-    </div>`;
-    $("#sw", el).onclick = () => { mode = mode === "in" ? "up" : "in"; draw(); $("#lcard", el).scrollIntoView({ block: "start" }); };
+      <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
+    </section>`;
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = mode === b.dataset.m ? null : b.dataset.m; draw(); $("#ef", el)?.e.focus(); });
     heroData(el);
-    $("#ef", el).onsubmit = async e => {
+    $("#ef", el)?.addEventListener("submit", async e => {
       e.preventDefault(); const f = e.target, b = f.querySelector(".pri"); b.disabled = true;
       try {
         if (mode === "in") await signInWithEmailAndPassword(auth, f.e.value.trim(), f.p.value);
         else { const c = await createUserWithEmailAndPassword(auth, f.e.value.trim(), f.p.value); sendEmailVerification(c.user).catch(() => { }); }
       } catch (err) { toast(aerr(err)); b.disabled = false; }
-    };
+    });
     $("#forgot", el)?.addEventListener("click", async () => {
       const e = $("#ef", el).e.value.trim();
       if (!e) return toast("Digite seu e-mail acima primeiro.");
       try { await sendPasswordResetEmail(auth, e); toast("Enviamos um link de nova senha para seu e-mail."); } catch (err) { toast(aerr(err)); }
     });
-    const social = async p => {
+    $("#g", el).onclick = async () => {
+      const p = new GoogleAuthProvider();
       try { await signInWithPopup(auth, p); }
       catch (err) {
         if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") await signInWithRedirect(auth, p);
         else toast(aerr(err));
       }
     };
-    $("#g", el).onclick = () => social(new GoogleAuthProvider());
-    $("#fbk", el).onclick = () => social(new FacebookAuthProvider());
   };
   draw();
 }

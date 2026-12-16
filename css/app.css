@@ -422,3 +422,11 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .shopts .ghost{background:var(--line);color:var(--ink);text-shadow:none}
 .stprev{display:grid;place-items:center;margin:0 0 12px}.stprev img{max-height:56vh;max-width:100%;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 .ownf{margin-bottom:12px}.ownres{display:grid;gap:4px;margin-top:6px}.ownres button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px;border-radius:10px;background:var(--line);color:var(--ink);text-shadow:none;border:0}.ownres small{display:block;color:var(--mute)}
+.authrow{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin:6px 0 10px}
+.authrow button{font-size:19px;padding:15px 8px;border-radius:14px}
+.authrow .alt{background:#f1ecdc;color:#1b1e14;border:0;font-weight:700;text-shadow:none}
+.authrow .sel{outline:3px solid #f1ecdc;outline-offset:2px}.authrow .alt.sel{outline-color:var(--acc)}
+.gfull{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1b1e14;border:0;border-radius:14px;padding:13px;font-weight:700;font-size:16px;margin:0 0 14px;text-shadow:none}
+.hero .login{margin:0 0 10px;text-align:left}
+.hstats{margin:0 0 14px}
+.hevs{margin:0 0 14px}
