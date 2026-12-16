@@ -23,7 +23,9 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     Object.assign(users, await getUsers(ids.filter(i => !users[i])));
   }
   // fotos sempre do mesmo tamanho (cortadas no centro); toque abre a foto inteira
-  const pics = list => list?.length ? `<div class="pics n${Math.min(list.length, 4)}">${list.slice(0, 4).map(m => img(m, "", "Foto da publicação")).join("")}</div>` : "";
+  // 1 foto: formato original (entre 1,91:1 e 4:5, como no Instagram); 2 a 4: grade do mesmo tamanho
+  const pics = list => !list?.length ? "" : list.length === 1 ? `<div class="pics n1"><div class="one">${img(list[0], "", "Foto da publicação")}</div></div>`
+    : `<div class="pics n${Math.min(list.length, 4)}">${list.slice(0, 4).map(m => img(m, "", "Foto da publicação")).join("")}</div>`;
   function card(p) {
     const u = users[p.author], mine = p.author === me();
     const rx = p.reactions || {}, my = rx[me()], cnt = {};
@@ -183,6 +185,19 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   });
   return ref.id;
 }
+
+// foto única: ajusta a proporção quando a imagem carrega; muito alta → inteira, com laterais desfocadas
+document.addEventListener("load", e => {
+  const im = e.target; if (im.tagName !== "IMG" || im.classList.contains("bgblur")) return;
+  const box = im.closest?.(".pics.n1 .one"); if (!box || !im.naturalWidth) return;
+  const r = im.naturalWidth / im.naturalHeight;
+  box.style.aspectRatio = String(Math.min(1.91, Math.max(0.8, r)));
+  if (r < 0.8 && !box.querySelector(".bgblur")) {
+    box.classList.add("tall");
+    const bg = document.createElement("img"); bg.className = "bgblur"; bg.alt = ""; bg.src = im.src; bg.setAttribute("aria-hidden", "true");
+    box.prepend(bg);
+  }
+}, true);
 
 // visualizador: tocar numa foto de publicação mostra a imagem inteira, sem corte
 document.addEventListener("click", e => {

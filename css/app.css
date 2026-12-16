@@ -443,3 +443,9 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .patch svg{width:20px;height:20px}
 .sched{list-style:none;padding-left:0}.sched li{margin:3px 0;padding-left:10px;border-left:3px solid var(--acc)}
 a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
+/* foto única no formato original */
+.pics.n1 .one{position:relative;overflow:hidden;aspect-ratio:4/3;background:#0d100a}
+.pics.n1 .one img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;position:relative}
+.pics.n1 .one.tall img:not(.bgblur){object-fit:contain}
+.pics.n1 .one .bgblur{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.6);transform:scale(1.15);pointer-events:none}
+.pics.n1 .one img:not(.bgblur){background:transparent}
