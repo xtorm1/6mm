@@ -431,3 +431,7 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .hstats{margin:0 0 14px}
 .hevs{margin:0 0 14px}
 .fpsl span:last-child:nth-child(odd){grid-column:1/-1}
+/* briefing: nomes das classes de FPS maiores */
+.fpsl b{font-size:17px;letter-spacing:.03em;margin-bottom:2px}
+.fpsl span{font-size:16px;padding:8px 12px}
+.fpsg label{font-size:16px;font-weight:700}
