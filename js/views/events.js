@@ -60,12 +60,19 @@ async function openRanking() {
 }
 
 // link direto de um evento (#evento/ID), usado para compartilhar no WhatsApp
+// operador comum vê o botão apagado e entende quem pode criar eventos
+function lockedEvent() {
+  modal("🔒 Criar evento", `<p>Criar eventos é prerrogativa de <b>Equipes</b> e <b>Associações</b>.</p>
+    <p class="meta">Quer marcar um jogo? Fale com o Team Leader da sua equipe ou com a associação da sua região. Assim que o evento for publicado, você confirma presença por aqui.</p>
+    <div class="row"><button class="pri" data-close>Entendi</button></div>`);
+}
+
 export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
 
 export async function renderEvents(el, _, alive, one = null) {
   let mode = "prox", evs = [], users = {}, rsvps = {};
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button><a class="ghost" href="#campos" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-grid;place-items:center;text-decoration:none">🏞️ Campos</a>${org ? '<button class="pri" id="ne">+ Evento</button>' : ""}</div></div>
+  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button><a class="ghost" href="#campos" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-grid;place-items:center;text-decoration:none">🏞️ Campos</a>${org ? '<button class="pri" id="ne">+ Evento</button>' : '<button class="pri locked" id="ne" aria-disabled="true" title="Exclusivo para Equipes e Associações">🔒 + Evento</button>'}</div></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
@@ -139,7 +146,7 @@ export async function renderEvents(el, _, alive, one = null) {
   };
   listen();
   if (!one) $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
-  $("#ne", el)?.addEventListener("click", () => eventForm());
+  $("#ne", el)?.addEventListener("click", () => org ? eventForm() : lockedEvent());
   $("#cal", el)?.addEventListener("click", openCalendar);
   $("#rkb", el)?.addEventListener("click", () => openRanking().catch(e => toast(errMsg(e))));
   el.onclick = async e => {

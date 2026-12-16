@@ -481,3 +481,6 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
    (o ".wrap" zerava o padding de baixo do main) */
 #view{padding-top:18px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 @media(min-width:720px){#view{padding-bottom:60px}}
+
+/* botão de criar evento apagado para quem não é Equipe/Associação */
+.pri.locked{opacity:.45;filter:grayscale(.6);cursor:pointer}
