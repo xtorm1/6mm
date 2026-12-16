@@ -3,7 +3,7 @@ import {
   db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, getCountFromServer, serverTimestamp, writeBatch, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, forgetUser } from "../ui.js";
+import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, forgetUser, SHARE_ICON } from "../ui.js";
 import { UF_NOMES, regionOf, norm, loadAllCities } from "../geo.js";
 
 const cnt = async q => { try { return (await getCountFromServer(q)).data().count; } catch { return null; } };
@@ -26,7 +26,7 @@ export async function adminDeleteProfile(uid) {
 
 export async function renderAdmin(el, _, alive) {
   if (!S.admin) { el.innerHTML = `<div class="empty"><h3>Acesso restrito</h3><p>Esta área é exclusiva do Administrador.</p></div>`; return; }
-  el.innerHTML = `<div class="sec"><div><h2>Administração</h2><p>Estatísticas do app, denúncias e moderação de perfis.</p></div></div>
+  el.innerHTML = `<div class="sec"><div><h2>Administração</h2><p>Estatísticas do app, denúncias e moderação de perfis.</p></div><button class="pri" id="shst" disabled style="display:inline-flex;align-items:center;gap:6px">${SHARE_ICON} Compartilhar números</button></div>
     <div class="kpis" id="k"><p class="meta">Calculando…</p></div>
     <div class="card"><h3 class="sub" style="margin-top:0">Perfis por tipo</h3><div class="bars" id="bt"></div></div>
     <h3 class="sub">Localização de Equipes, Associações e Lojas</h3>
@@ -49,6 +49,14 @@ export async function renderAdmin(el, _, alive) {
   const k = [["Perfis", users], ["Novos (7 dias)", novos], ["Publicações", posts], ["Eventos", events], ["Produtos", products], ["Chancelas", chs], ["Conexões", follows == null ? null : Math.round(follows / 2)], ["Denúncias", reports], ["Bloqueados", banned]];
   $("#k", el).innerHTML = k.map(([l, v]) => `<div class="kpi"><b>${v ?? "–"}</b>${l}</div>`).join("");
   const max = Math.max(1, ...byType.map(v => v || 0));
+  // compartilhar a evolução do app (sem números de moderação: denúncias e bloqueados ficam de fora)
+  const tv = t => byType[Object.keys(TYPES).indexOf(t)];
+  const items = [["Perfis", users], ["Novos em 7 dias", novos], ["Operadores", tv("operador")], ["Equipes", tv("equipe")], ["Associações", tv("associacao")], ["Lojistas", tv("lojista")],
+    ["Armeiros", tv("armeiro")], ["Publicações", posts], ["Eventos", events], ["Produtos no Market", products], ["Conexões", follows == null ? null : Math.round(follows / 2)]].filter(([, v]) => v != null);
+  const date = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  const shb = $("#shst", el); shb.disabled = false;
+  shb.onclick = () => import("../story.js").then(m => m.shareStory("stats", { items, date,
+    text: `O 6mm em números (${date}):\n${items.map(([l, v]) => `• ${l}: ${v}`).join("\n")}\nVenha fazer parte: ${location.origin}${location.pathname}` }));
   $("#bt", el).innerHTML = Object.values(TYPES).map((l, i) => `<div><span>${l}</span><i style="width:${(byType[i] || 0) / max * 70}%"></i><b>${byType[i] ?? "–"}</b></div>`).join("");
 
   // denúncias

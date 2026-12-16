@@ -93,6 +93,19 @@ export async function makeStory(kind, d) {
     for (const l of d.lines) y = wrap(g, l, inner, y + 10, iw, 52, 2);
     if (d.count) { g.fillStyle = C.acc; g.font = FONT(700, 42); g.fillText(`${d.count} confirmado${d.count === 1 ? "" : "s"}`, inner, y + 40); y += 60; }
     if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText(d.ownerLabel || "Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); y += 190; }
+  } else if (kind === "stats") {
+    // números do app (painel do Administrador)
+    g.fillStyle = C.acc; g.font = FONT(800, 52, true); g.fillText("O 6MM EM NÚMEROS", inner, y + 46);
+    g.fillStyle = C.mute; g.font = FONT(600, 36); g.fillText(d.date || "", inner, y + 100); y += 150;
+    const cols = 2, gap = 18, tw = (iw - gap) / cols, th = 146;
+    d.items.forEach(([l, v], i) => {
+      const cx = inner + (i % cols) * (tw + gap), cy = y + Math.floor(i / cols) * (th + gap);
+      const big = i === 0;
+      g.fillStyle = big ? "rgba(255,107,26,.92)" : "rgba(241,236,220,.08)"; rr(g, cx, cy, tw, th, 22); g.fill();
+      g.fillStyle = big ? "#fff" : C.cream; g.font = FONT(800, 80, true); g.fillText(String(v ?? "–"), cx + 28, cy + 88);
+      g.fillStyle = big ? "#fff" : C.mute; g.font = FONT(600, 32); g.fillText(l, cx + 28, cy + 126);
+    });
+    y += Math.ceil(d.items.length / cols) * (th + gap) - gap + 10;
   } else {
     // ficha do operador
     const a = await load(await mediaSrc(d.user.photo));
@@ -145,7 +158,7 @@ export async function shareStory(kind, d) {
     <p class="meta" style="margin:8px 0 0">${canFile ? "Escolha <b>Instagram › Story</b> (ou WhatsApp › Status)." : "Depois abra o Instagram, crie um story e escolha a imagem na galeria."}</p>`,
     b => b.onclick = async e => {
       const x = e.target.closest("[data-st]")?.dataset.st; if (!x) return;
-      if (x === "share") { try { await navigator.share({ files: [file], title: "6mm" }); } catch (err) { if (err?.name !== "AbortError") toast("Não deu para abrir o compartilhamento. Use Baixar imagem."); } }
+      if (x === "share") { try { await navigator.share({ files: [file], title: "6mm", ...(d.text ? { text: d.text } : {}) }); } catch (err) { if (err?.name !== "AbortError") toast("Não deu para abrir o compartilhamento. Use Baixar imagem."); } }
       else { const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); toast("Imagem salva! Escolha-a na galeria ao criar o story.", 4000); }
     }, () => setTimeout(() => URL.revokeObjectURL(url), 1000));
 }
