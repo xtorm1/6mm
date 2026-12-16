@@ -273,7 +273,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

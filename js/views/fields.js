@@ -3,6 +3,8 @@ import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify } from "../ui.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
+import { ownerBox, bindOwner } from "../owner.js";
+import { notify } from "../data.js";
 
 export const canField = () => S.admin || S.me.type === "equipe" || S.me.type === "associacao";
 const locOf = f => f.uf === "EX" ? f.mun : `${f.mun}/${f.uf}`;
@@ -74,6 +76,7 @@ export async function renderField(el, id, alive) {
 function fieldForm(f = null) {
   const ed = !!f, v = k => esc(ed ? f[k] || "" : "");
   modal(ed ? "Editar campo" : "Novo campo de jogo", `<form>
+    ${S.admin ? ownerBox() : ""}
     <label>Nome do campo<input name="n" required maxlength="80" value="${v("name")}"></label>
     <label>Estado<select name="uf" required>${ufOptions(ed ? f.uf : (S.me.uf || ""))}</select></label>
     <label>Cidade<span class="citw"></span></label>
@@ -84,6 +87,7 @@ function fieldForm(f = null) {
     <label>Fotos (até 3)${ed && f.photos?.length ? " — envie novas só se quiser trocar todas" : ""}<input type="file" name="p" accept="image/*" multiple></label>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Cadastrar campo"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form");
+    const newOwner = S.admin ? bindOwner(fm, ed ? f.author : S.user.uid) : () => null;
     bindCityPicker(fm, ed ? f.mun : "");
     fm.onsubmit = async e => {
       e.preventDefault(); const btn = fm.querySelector(".pri"); btn.disabled = true;
@@ -93,8 +97,17 @@ function fieldForm(f = null) {
         const files = [...fm.p.files].slice(0, 3), photos = [];
         for (const x of files) photos.push(await saveMedia(x, S.user.uid, 1280));
         const data = { name: fm.n.value.trim(), uf, mun, region: regionOf(uf), address: fm.a.value.trim(), maps: safeUrl(fm.m.value), desc: fm.d.value.trim(), rules: fm.r.value.trim(), ...(photos.length || !ed ? { photos } : {}) };
-        if (ed) { await updateDoc(doc(db, "fields", f.id), data); if (photos.length) dropMedia(f.photos); }
-        else { const ref = doc(collection(db, "fields")); await setDoc(ref, { ...data, author: S.user.uid, ts: serverTimestamp() }); location.hash = "#campo/" + ref.id; }
+        const owner = newOwner();
+        if (ed) {
+          await updateDoc(doc(db, "fields", f.id), { ...data, ...(owner ? { author: owner } : {}) });
+          if (photos.length) dropMedia(f.photos);
+          if (owner) notify(owner, "fieldtransfer", f.id, data.name);
+        } else {
+          const ref = doc(collection(db, "fields"));
+          await setDoc(ref, { ...data, author: owner || S.user.uid, ts: serverTimestamp() });
+          if (owner) notify(owner, "fieldtransfer", ref.id, data.name);
+          location.hash = "#campo/" + ref.id;
+        }
         cache = null; close(); toast(ed ? "Campo atualizado." : "Campo cadastrado!");
         if (ed) dispatchEvent(new HashChangeEvent("hashchange"));
       } catch (err) { toast(errMsg(err)); btn.disabled = false; }
