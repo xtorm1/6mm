@@ -99,6 +99,17 @@ export async function acceptChancela(id, c) {
   }
   notify(c.from, "chancela_ok", c.kind);
 }
+// membros já aprovados: garante que Operador e Equipe se seguem (cria só o que falta)
+export async function syncMemberFollows(team, members) {
+  for (const m of members) {
+    const [f1, f2] = await Promise.all([getDoc(doc(db, "follows", pair(m, team))), getDoc(doc(db, "follows", pair(team, m)))]);
+    if (f1.exists() && f2.exists()) continue;
+    const b = writeBatch(db);
+    if (!f1.exists()) b.set(doc(db, "follows", pair(m, team)), { a: m, b: team, ts: serverTimestamp() });
+    if (!f2.exists()) b.set(doc(db, "follows", pair(team, m)), { a: team, b: m, ts: serverTimestamp() });
+    await b.commit().catch(() => { });
+  }
+}
 // TLs aprovados antes desta regra: coloca no quadro de membros (roda quando a Equipe ou o admin abre o perfil)
 export async function syncTLMembers(team, tls, membros) {
   const falta = tls.map(c => c.from).filter(f => !membros.some(m => m.from === f));

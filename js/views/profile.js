@@ -4,7 +4,7 @@ import {
 } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
-import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers } from "../data.js";
+import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers, syncMemberFollows } from "../data.js";
 import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, PATCH_ICON } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
@@ -96,6 +96,11 @@ export async function renderProfile(el, id, alive) {
   const soc = d.socials || {};
   const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
   const isTeam = t === "equipe" && (mine || S.admin);
+  // membros aprovados antes do seguir automático: completa os "seguir" que faltam (uma vez por sessão)
+  if (isTeam && V.membros.length && !sessionStorage.getItem("6mm:mf:" + id)) {
+    try { sessionStorage.setItem("6mm:mf:" + id, "1"); } catch { }
+    syncMemberFollows(id, V.membros.map(m => m.from)).catch(() => { });
+  }
   if (isTeam && V.tls.some(c => !V.membros.some(m => m.from === c.from))) {
     try { if (await syncTLMembers(id, V.tls, V.membros)) return renderProfile(el, id, alive); } catch { }
   }
@@ -131,7 +136,7 @@ export async function renderProfile(el, id, alive) {
     // vínculos por tipo
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
-      body += `<h3 class="sub">Team Leader chancelado</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
