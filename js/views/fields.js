@@ -1,7 +1,7 @@
 // Campos de jogo: cadastro (Equipes, Associações e admin), lista por estado, página do campo com os eventos dele
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify, shareLink } from "../ui.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 import { ownerBox, bindOwner } from "../owner.js";
 import { notify } from "../data.js";
@@ -90,10 +90,8 @@ async function shareField(f, owner, prox) {
     return;
   }
   if (pick !== "link") return;
-  const url = `${location.origin}${location.pathname}#campo/${f.id}`;
   const text = `🏞️ ${f.name} · ${locOf(f)}${nx ? `\nPróximo jogo: ${nx.name}` : ""}\nVeja fotos, regras e eventos no 6mm:`;
-  if (navigator.share) { try { await navigator.share({ title: f.name + " · 6mm", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
-  if (navigator.clipboard) { await navigator.clipboard.writeText(url).catch(() => { }); toast("Link do campo copiado!"); }
+  return shareLink(f.name + " · 6mm", text, `#campo/${f.id}`, f.photos?.[0]);
 }
 
 function fieldForm(f = null) {

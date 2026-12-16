@@ -220,8 +220,31 @@ export const mapsUrl = addr => "https://www.google.com/maps/search/?api=1&query=
 
 // ---------- compartilhar (menu do celular; sem ele, abre o WhatsApp) ----------
 export const SHARE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
-export async function shareLink(title, text, hash) {
+// com mediaId, manda também a foto (como arquivo) quando o celular aceita; senão, só texto e link
+const dataToFile = (d, name) => {
+  const [h, b64] = String(d).split(","), type = (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg";
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new File([u8], `${name}.${type.includes("webp") ? "webp" : type.includes("png") ? "png" : "jpg"}`, { type });
+};
+export async function shareLink(title, text, hash, mediaId = "") {
   const url = `${location.origin}${location.pathname}${hash}`;
+  let file = null;
+  if (mediaId && navigator.canShare) {
+    try { const d = await mediaSrc(mediaId); if (d?.startsWith("data:image/")) { const f = dataToFile(d, "6mm"); if (navigator.canShare({ files: [f] })) file = f; } } catch { }
+  }
+  if (file) {
+    // alguns apps ignoram o campo "url" quando vai arquivo: o link vai dentro do texto
+    try { await navigator.share({ files: [file], title, text: `${text}\n${url}` }); return; }
+    catch (e) {
+      if (e?.name === "AbortError") return;
+      // o celular demorou e perdeu o toque: prévia com um botão para compartilhar de novo
+      if (e?.name === "NotAllowedError") {
+        modal("Compartilhar", `<img src="${esc(await mediaSrc(mediaId))}" alt="" style="width:100%;max-height:50vh;object-fit:contain;border-radius:10px;background:#000"><p class="txt" style="margin:8px 0">${esc(text)}</p><div class="row"><button class="ghost" data-close>Cancelar</button><button class="pri" id="shgo">Compartilhar</button></div>`,
+          (b, close) => { b.querySelector("#shgo").onclick = () => { navigator.share({ files: [file], title, text: `${text}\n${url}` }).catch(() => { }); close(); }; });
+        return;
+      }
+    }
+  }
   if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
   open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
 }

@@ -22,7 +22,7 @@ export function productCard(p, store) {
   </article>`;
 }
 
-export const shareProduct = (p, store) => shareLink(p.title + " · 6mm Market", `🛒 ${p.title} · ${brl(p.price)}${p.oldPrice > p.price ? ` (antes ${brl(p.oldPrice)})` : ""}${store ? `\n${store.name}` : ""}\nVeja no 6mm Market:`, `#market/produto/${p.id}`);
+export const shareProduct = (p, store) => shareLink(p.title + " · 6mm Market", `🛒 ${p.title} · ${brl(p.price)}${p.oldPrice > p.price ? ` (antes ${brl(p.oldPrice)})` : ""}${store ? `\n${store.name}` : ""}\nVeja no 6mm Market:`, `#market/produto/${p.id}`, p.media?.[0]);
 
 // Market: duas seções, Lojistas e Armeiros (Operador que também é armeiro conta como Armeiro)
 const sideOf = u => u?.type === "armeiro" || (u?.type === "operador" && u?.armeiro) ? "armeiro" : "loja";

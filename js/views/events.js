@@ -4,7 +4,7 @@ import {
   writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES, linkify, copyMedia } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES, linkify, copyMedia, shareLink } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
@@ -359,10 +359,8 @@ function eventForm(ev = null, going = [], cl = false) {
 // compartilha pelo menu do celular (WhatsApp, Instagram…) ou abre o WhatsApp direto
 async function shareEvent(ev) {
   if (!ev) return;
-  const url = `${location.origin}${location.pathname}#evento/${ev.id}`;
   const text = `${ev.name}\n${fmtRange(ev.start, ev.end)}\n${ev.city ? ev.city + " · " : ""}${ev.address || ""}\nConfirme presença no 6mm:`;
-  if (navigator.share) { try { await navigator.share({ title: ev.name, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
-  open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
+  return shareLink(ev.name, text, `#evento/${ev.id}`, (ev.covers || []).filter(Boolean)[0]);
 }
 
 function awardModal(ev, participants, users) {

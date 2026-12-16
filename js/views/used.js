@@ -101,7 +101,7 @@ export function mountUsed(box, alive, openId = "") {
   return { add: () => usedForm(null, load) };
 }
 
-const shareUsed = a => shareLink(a.title + " · 6mm Market", `📦 ${a.title} · ${brl(a.price)}\n${COND[a.cond] || ""}${a.trade ? " · aceita troca" : ""} · 📍 ${loc(a)}\nVeja o anúncio no 6mm Market:`, `#market/usados/${a.id}`);
+const shareUsed = a => shareLink(a.title + " · 6mm Market", `📦 ${a.title} · ${brl(a.price)}\n${COND[a.cond] || ""}${a.trade ? " · aceita troca" : ""} · 📍 ${loc(a)}\nVeja o anúncio no 6mm Market:`, `#market/usados/${a.id}`, a.media?.[0]);
 
 function detail(a, seller, reload) {
   const mineAd = a.author === S.user.uid, left = daysLeft(a);
