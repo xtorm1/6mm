@@ -474,3 +474,4 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .people .sres .ulink{background:none;border:0;padding:0}
 .sinfo{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 0 52px;font-size:13px;color:var(--mute)}
 #st{flex-wrap:wrap;overflow:visible}
+.sfield{display:flex;align-items:center;gap:10px;text-decoration:none}.sfield .fic{width:42px;height:42px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:22px;flex:none}.sfield b{display:block}.sfield small{color:var(--mute)}

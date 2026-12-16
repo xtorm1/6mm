@@ -9,13 +9,29 @@ export async function renderSearch(el, _, alive) {
   el.innerHTML = `<div class="col">
     <div class="sec"><div><h2>Buscar</h2><p>Encontre equipes, operadores, associações, lojas e armeiros.</p></div></div>
     <input id="sq" type="search" placeholder="Digite o nome…" aria-label="Buscar pelo nome" autocomplete="off">
-    <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES), ["campos", "🏞️ Campos"]].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <label id="locw" style="margin-top:10px">Localização<select id="loc"><option value="">Todo o Brasil e exterior</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}<option value="r:Exterior">Exterior</option></optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}">${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select></label>
     <label id="recw" class="inline" style="display:none;margin:8px 0 0"><input type="checkbox" id="rec"> Só equipes <b>recrutando</b></label>
     <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
   const col = collection(db, "users");
   async function run() {
     const my = ++seq, box = $("#sr", el);
+    // campos de jogo: busca pelo nome e pela cidade, com o filtro de localização
+    if (tf === "campos") {
+      box.innerHTML = '<p class="meta">Buscando…</p>';
+      try {
+        const { listFields } = await import("./fields.js");
+        const nq = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const t = nq(q.replace(/^@/, ""));
+        let l = await listFields();
+        if (my !== seq) return;
+        if (t) l = l.filter(f => nq(`${f.name} ${f.mun}`).includes(t));
+        if (loc) l = l.filter(f => loc[0] === "r" ? f.region === loc.slice(2) : f.uf === loc.slice(2));
+        box.innerHTML = l.map(f => `<a class="sres sfield" href="#campo/${esc(f.id)}"><span class="fic">🏞️</span><span><b>${esc(f.name)}</b><small>📍 ${esc(f.uf === "EX" ? f.mun : f.mun + "/" + f.uf)}</small></span></a>`).join("")
+          || `<div class="empty"><h3>Nenhum campo encontrado</h3><p>Equipes e Associações cadastram campos em <a href="#campos">Eventos › Campos</a>.</p></div>`;
+      } catch (e) { box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
+      return;
+    }
     try {
       let qq;
       if (q.startsWith("@")) qq = null;
