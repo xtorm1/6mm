@@ -192,15 +192,15 @@ async function vespera() {
 // números públicos da tela de entrada: o admin atualiza ao usar o app (no máximo a cada 6 h)
 async function refreshHome() {
   const h = await getDoc(doc(db, "public", "home"));
-  if (h.exists() && Date.now() - (h.data().ts?.toMillis?.() || 0) < 6 * 36e5) return;
+  if (h.exists() && h.data().proximos !== undefined && Date.now() - (h.data().ts?.toMillis?.() || 0) < 6 * 36e5) return;
   const users = collection(db, "users"), ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
   const fim = new Date(ini); fim.setMonth(fim.getMonth() + 1);
   const [ops, eqs, evs] = await Promise.all([
     getCountFromServer(query(users, where("type", "==", "operador"))),
     getCountFromServer(query(users, where("type", "==", "equipe"))),
-    getCountFromServer(query(collection(db, "events"), where("start", ">=", Timestamp.fromDate(ini)), where("start", "<", Timestamp.fromDate(fim))))
+    getCountFromServer(query(collection(db, "events"), where("start", ">=", Timestamp.now())))
   ]);
-  await setDoc(doc(db, "public", "home"), { ops: ops.data().count, equipes: eqs.data().count, eventosMes: evs.data().count, ts: serverTimestamp() });
+  await setDoc(doc(db, "public", "home"), { ops: ops.data().count, equipes: eqs.data().count, eventosMes: evs.data().count, proximos: evs.data().count, ts: serverTimestamp() });
 }
 
 // ---------- início ----------
@@ -209,20 +209,20 @@ if (!configured) {
 } else {
   onAuthStateChanged(auth, async user => {
     stopGlobal(); S.user = user; S.me = null; S.admin = false; S.rt++; $("#verify")?.remove(); $("#eve")?.remove(); document.querySelector(".hnote")?.remove();
-    if (!user) { nav.hidden = true; renderLogin(view); return; }
+    if (!user) { nav.hidden = true; $("#quick").hidden = true; renderLogin(view); return; }
     view.innerHTML = '<p class="meta">Entrando…</p>';
     try {
       const [b, u, a] = await Promise.all([
         getDoc(doc(db, "banned", user.uid)), getDoc(doc(db, "users", user.uid)), getDoc(doc(db, "admins", user.uid))
       ]);
       if (b.exists()) {
-        nav.hidden = true;
+        nav.hidden = true; $("#quick").hidden = true;
         view.innerHTML = `<div class="card col"><h2>Perfil excluído</h2><p>Este perfil foi excluído pela administração por não respeitar as normas da comunidade.</p><button class="ghost" id="out">Sair</button></div>`;
         $("#out").onclick = () => signOut(auth);
         return;
       }
       S.admin = a.exists();
-      if (!u.exists()) { nav.hidden = true; renderOnboarding(view); return; }
+      if (!u.exists()) { nav.hidden = true; $("#quick").hidden = true; renderOnboarding(view); return; }
       enterApp({ id: user.uid, ...u.data() });
     } catch (e) {
       view.innerHTML = `<div class="card col"><h2>Não foi possível entrar</h2><p>${esc(errMsg(e))}</p><button class="ghost" id="out">Sair</button></div>`;

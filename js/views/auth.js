@@ -35,8 +35,13 @@ async function heroData(el) {
     const h = await getDoc(doc(db, "public", "home"));
     if (h.exists() && el.isConnected) {
       const d = h.data(), n = v => Number(v || 0).toLocaleString("pt-BR");
-      $("#hstats", el).innerHTML = `<div><b>${n(d.ops)}</b><small>operadores</small></div><div><b>${n(d.equipes)}</b><small>equipes</small></div><div><b>${n(d.eventosMes)}</b><small>eventos no mês</small></div>`;
-      $("#hstats", el).hidden = false;
+      // só mostra números que já são maiores que zero
+      const st = [[d.ops, "operadores"], [d.equipes, "equipes"], [d.proximos ?? d.eventosMes, "jogos marcados"]].filter(([v]) => Number(v) > 0);
+      if (st.length) {
+        $("#hstats", el).style.gridTemplateColumns = `repeat(${st.length},1fr)`;
+        $("#hstats", el).innerHTML = st.map(([v, l]) => `<div><b>${n(v)}</b><small>${l}</small></div>`).join("");
+        $("#hstats", el).hidden = false;
+      }
     }
   } catch { }
   try {
