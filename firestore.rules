@@ -188,7 +188,9 @@ service cloud.firestore {
       let ev = evDoc(d.ev);
       return id == d.ev + '_' + d.uid && d.keys().hasOnly(['ev', 'uid', 'ok', 'via', 'div', 'ano', 'day', 'uf', 'by', 'ts', 'post'])
         && d.ok is bool && d.ano is int && str(d.day, 10, 10) && str(d.uf, 0, 3) && d.by == uid() && isNow(d.ts)
-        && d.div == (isOpEv(ev) ? 'operacao' : 'aberto');
+        && d.div == (isOpEv(ev) ? 'operacao' : 'aberto')
+        // ranking vale para jogos a partir de 01/01/2027 (meia-noite de Brasília)
+        && ev.start.toMillis() >= 1798772400000;
     }
     function isOrganizer(e) { return evDoc(e).author == uid(); }
     match /presencas/{id} {

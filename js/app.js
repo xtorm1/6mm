@@ -240,7 +240,7 @@ async function vespera() {
 // números públicos da tela de entrada: o admin atualiza ao usar o app (no máximo a cada 6 h)
 async function refreshHome() {
   const h = await getDoc(doc(db, "public", "home"));
-  if (h.exists() && h.data().proximos !== undefined && h.data().top?.ano === new Date().getFullYear() && Date.now() - (h.data().ts?.toMillis?.() || 0) < 6 * 36e5) return;
+  if (h.exists() && h.data().proximos !== undefined && h.data().top?.ano === Math.max(2027, new Date().getFullYear()) && Date.now() - (h.data().ts?.toMillis?.() || 0) < 6 * 36e5) return;
   const users = collection(db, "users"), ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
   const fim = new Date(ini); fim.setMonth(fim.getMonth() + 1);
   const [ops, eqs, evs] = await Promise.all([

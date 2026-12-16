@@ -11,6 +11,9 @@ export const DIVS = { operacao: "⚔️ Operação", aberto: "🎯 Jogo Aberto" 
 export const DIV_NOME = { operacao: "Operações", aberto: "Jogos Abertos" };
 
 const startMs = ev => toDate(ev.start)?.getTime() ?? 0;
+// o ranking vale para jogos a partir de 01/01/2027 (meia-noite de Brasília)
+export const INICIO = 1798772400000;
+export const conta = ev => startMs(ev) >= INICIO;
 const endOf = ev => toDate(ev.end)?.getTime() ?? startMs(ev);
 export const isOp = ev => ev.tipo ? ev.tipo === "operacao" : endOf(ev) - startMs(ev) >= OP_MIN;
 export const divOf = ev => isOp(ev) ? "operacao" : "aberto";
@@ -32,7 +35,7 @@ export async function creditByPost(evId, postId, quiet = false) {
     const ev = { id: s.id, ...s.data() }, ref = doc(db, "presencas", pid(evId, S.user.uid));
     const cur = await getDoc(ref);
     if (cur.exists()) { if (!quiet && cur.data().ok === false) toast("O organizador registrou falta para você neste jogo. Se foi engano, fale com ele."); return; }
-    if (Date.now() < dayStart(ev)) return;
+    if (Date.now() < dayStart(ev) || !conta(ev)) return;
     if (!inWindow(ev)) { if (!quiet) toast(`Publicado no álbum do evento. O prazo para contar no ranking (${PRAZO_DIAS} dias) já passou.`); return; }
     await setDoc(ref, { ...base(ev, S.user.uid, true, "post"), post: postId });
     if (!quiet) toast("✅ Presença registrada no ranking de assiduidade!");
@@ -59,6 +62,7 @@ export async function autoCredit() {
       const s = await getDoc(doc(db, "events", id));
       if (!s.exists()) { done[id] = 1; continue; }
       const ev = { id, ...s.data() };
+      if (!conta(ev)) { done[id] = 1; continue; } // jogos antes de 2027 não entram no ranking
       if (Date.now() <= prazoFim(ev)) continue; // ainda no prazo do organizador
       const ref = doc(db, "presencas", pid(id, S.user.uid));
       if (!(await getDoc(ref)).exists()) await setDoc(ref, base(ev, S.user.uid, true, "auto")).catch(() => { });
@@ -72,7 +76,7 @@ export async function autoCredit() {
 // ---------- organizador: chamada (marca quem faltou) ----------
 export function chamadaBtn(ev) {
   const mine = ev.author === S.user?.uid;
-  if (!(mine || S.admin) || !inWindow(ev)) return "";
+  if (!(mine || S.admin) || !inWindow(ev) || !conta(ev)) return "";
   return `<button class="ghost" data-chamada="${esc(ev.id)}" title="Marcar quem faltou (até ${fmtDia(prazoFim(ev))})">📋 Chamada</button>`;
 }
 
@@ -139,7 +143,7 @@ export async function openChamada(ev, rsvpIds = []) {
 }
 
 // ---------- ranking anual ----------
-const anoAtual = () => new Date(Date.now() - BR).getUTCFullYear();
+const anoAtual = () => Math.max(2027, new Date(Date.now() - BR).getUTCFullYear());
 async function rankRows(ano, div, uf) {
   const cs = [where("ano", "==", ano), where("div", "==", div), where("ok", "==", true)];
   if (uf) cs.push(where("uf", "==", uf));
@@ -151,13 +155,13 @@ async function rankRows(ano, div, uf) {
 }
 
 export function rankingAssiduidade(box) {
-  const y0 = anoAtual(), anos = []; for (let y = y0; y >= 2026; y--) anos.push(y);
+  const y0 = anoAtual(), anos = []; for (let y = y0; y >= 2027; y--) anos.push(y);
   let ano = y0, div = "operacao", modo = "op";
   box.innerHTML = `<div class="rkbar"><select id="rka" aria-label="Ano">${anos.map(y => `<option>${y}</option>`).join("")}</select>
     <div class="chips" id="rkd"><button data-d="operacao" class="on">⚔️ Operações</button><button data-d="aberto">🎯 Jogos Abertos</button></div>
     <div class="chips" id="rkm"><button data-m="op" class="on">Operadores</button><button data-m="eq">Equipes</button></div></div>
     <div id="rkl"><p class="meta">Calculando…</p></div>
-    <p class="meta">Conta 1 jogo por dia. Presença: confirmada no app e não marcada como falta pelo organizador (prazo de ${PRAZO_DIAS} dias), ou publicação marcando o jogo feita do dia do jogo até ${PRAZO_DIAS} dias depois. Operação: no mínimo 3 horas de jogo.</p>`;
+    <p class="meta">Conta 1 jogo por dia. Presença: confirmada no app e não marcada como falta pelo organizador (prazo de ${PRAZO_DIAS} dias), ou publicação marcando o jogo feita do dia do jogo até ${PRAZO_DIAS} dias depois. Operação: no mínimo 3 horas de jogo. Valem os jogos a partir de 01/01/2027.</p>`;
   const ufSel = box.closest(".box")?.querySelector("#rkuf");
   const draw = async () => {
     const l = $("#rkl", box); l.innerHTML = '<p class="meta">Calculando…</p>';
