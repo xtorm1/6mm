@@ -1,5 +1,5 @@
 // Buscar: encontre operadores, equipes, associações, lojas e armeiros
-import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc } from "../fb.js";
+import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc, startAfter } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, errMsg, userLink, TYPES } from "../ui.js";
 import { UFS, UF_NOMES } from "../geo.js";
@@ -14,6 +14,34 @@ export async function renderSearch(el, _, alive) {
     <label id="recw" class="inline" style="display:none;margin:8px 0 0"><input type="checkbox" id="rec"> Só equipes <b>recrutando</b></label>
     <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
   const col = collection(db, "users");
+  const PAGE = 30; let pager = null, base = null, io = null;
+  const item = u => `<div class="sres">${userLink(u)}<div class="sinfo">${u.handle ? `<small>@${esc(u.handle)}</small>` : ""}${u.city ? `<small>📍 ${esc(u.city)}</small>` : ""}${u.id === S.user.uid ? '<small class="chip o">você</small>' : ""}</div></div>`;
+  const filt = docs => {
+    let list = docs.map(d => ({ id: d.id, ...d.data() }));
+    if (tf === "armeiro") list = list.filter(u => u.type === "armeiro" || u.armeiro);
+    else if (tf !== "todos" && tf !== "campos") list = list.filter(u => u.type === tf);
+    if (tf === "equipe" && rec) list = list.filter(u => u.recruiting);
+    if (loc) list = list.filter(u => loc[0] === "r" ? u.region === loc.slice(2) : u.uf === loc.slice(2));
+    return list;
+  };
+  // rolagem infinita: quando o aviso "Carregando mais…" aparece na tela, busca a próxima página
+  function watchMore(my) {
+    io?.disconnect();
+    const m = $("#smore", el); if (!m || !pager) return;
+    io = new IntersectionObserver(async ([e]) => {
+      if (!e.isIntersecting || !pager || my !== seq) return;
+      io.disconnect();
+      const p = pager; pager = null;
+      try {
+        const ds = (await getDocs(query(collection(db, "users"), ...p.base, startAfter(p.last), limit(PAGE)))).docs;
+        if (!alive() || my !== seq) return;
+        if (ds.length === PAGE) pager = { base: p.base, last: ds[ds.length - 1] };
+        m.insertAdjacentHTML("beforebegin", filt(ds).filter(u => u.id !== S.user.uid).map(item).join(""));
+        if (pager) watchMore(my); else m.remove();
+      } catch { m.textContent = "Não foi possível carregar mais."; }
+    }, { rootMargin: "300px" });
+    io.observe(m);
+  }
   async function run() {
     const my = ++seq, box = $("#sr", el);
     // campos de jogo: busca pelo nome e pela cidade, com o filtro de localização
@@ -32,37 +60,39 @@ export async function renderSearch(el, _, alive) {
       } catch (e) { box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
       return;
     }
+    base = null; io?.disconnect();
     try {
       let qq;
       if (q.startsWith("@")) qq = null;
       else if (q) qq = query(col, where("searchName", ">=", q), where("searchName", "<=", q + ""), orderBy("searchName"), limit(60));
       else if (tf === "armeiro") qq = null; // armeiros: perfis de Armeiro + Operadores que também são armeiros
-      else if (tf === "equipe" && rec) qq = query(col, where("type", "==", "equipe"), where("recruiting", "==", true), ...(loc ? [where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2))] : []), limit(100));
-      else if (loc && tf !== "armeiro") qq = query(col, ...(tf !== "todos" ? [where("type", "==", tf)] : []), where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2)), limit(100));
-      else if (tf !== "todos") qq = query(col, where("type", "==", tf), limit(60));
-      else qq = query(col, orderBy("createdAt", "desc"), limit(60));
-      let docs;
+      // listas sem busca por nome vêm em páginas de 30, carregando mais ao rolar
+      else {
+        const L = loc ? [where(loc[0] === "r" ? "region" : "uf", "==", loc.slice(2))] : [];
+        base = tf === "equipe" && rec ? [where("type", "==", "equipe"), where("recruiting", "==", true), ...L]
+          : tf !== "todos" ? [where("type", "==", tf), ...L]
+          : L.length ? L : [orderBy("createdAt", "desc")];
+        qq = query(col, ...base, limit(PAGE));
+      }
+      let docs; pager = null;
       // busca por @nome (link curto)
       if (q.startsWith("@")) {
         const h = await getDoc(doc(db, "handles", q.slice(1))).catch(() => null);
         const u = h?.exists() ? await getDoc(doc(db, "users", h.data().uid)) : null;
         docs = u?.exists() ? [u] : [];
       }
-      else if (qq) docs = (await getDocs(qq)).docs;
+      else if (qq) { docs = (await getDocs(qq)).docs; if (base && docs.length === PAGE) pager = { base, last: docs[docs.length - 1] }; }
       else {
         const [a, b] = await Promise.all([getDocs(query(col, where("type", "==", "armeiro"), limit(60))), getDocs(query(col, where("armeiro", "==", true), limit(60)))]);
         docs = [...a.docs, ...b.docs];
       }
       if (!alive() || my !== seq) return;
-      let list = docs.map(d => ({ id: d.id, ...d.data() }));
-      if (tf === "armeiro") list = list.filter(u => u.type === "armeiro" || u.armeiro);
-      else if (tf !== "todos") list = list.filter(u => u.type === tf);
-      if (tf === "equipe" && rec) list = list.filter(u => u.recruiting);
-      if (loc) list = list.filter(u => loc[0] === "r" ? u.region === loc.slice(2) : u.uf === loc.slice(2));
+      let list = filt(docs);
       // o seu próprio perfil aparece primeiro
       list.sort((x, y) => (y.id === S.user.uid) - (x.id === S.user.uid));
-      box.innerHTML = list.length ? list.map(u => `<div class="sres">${userLink(u)}<div class="sinfo">${u.handle ? `<small>@${esc(u.handle)}</small>` : ""}${u.city ? `<small>📍 ${esc(u.city)}</small>` : ""}${u.id === S.user.uid ? '<small class="chip o">você</small>' : ""}</div></div>`).join("")
+      box.innerHTML = list.length ? list.map(item).join("") + (pager ? '<p class="meta smore" id="smore">Carregando mais…</p>' : "")
         : `<div class="empty"><h3>Ninguém encontrado</h3><p>${q ? "Confira o nome ou digite só o começo dele." : "Ainda não há perfis desse tipo."}</p></div>`;
+      watchMore(my);
     } catch (e) { if (alive() && my === seq) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
   }
   $("#sq", el).addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); clearTimeout(timer); timer = setTimeout(run, 300); });
