@@ -84,7 +84,7 @@ export async function makeStory(kind, d) {
     g.fillStyle = C.ink; g.font = FONT(500, photo ? 40 : 56);
     y = wrap(g, d.text, inner, y + 30, iw, photo ? 54 : 74, photo ? 4 : 12) - 20;
   } else if (kind === "evento") {
-    g.fillStyle = C.acc; g.font = FONT(800, 44, true); g.fillText(d.going ? "EU VOU!" : "EVENTO DE AIRSOFT", inner, y + 40); y += 70;
+    g.fillStyle = C.acc; g.font = FONT(800, 44, true); g.fillText(d.label || (d.going ? "EU VOU!" : "EVENTO DE AIRSOFT"), inner, y + 40); y += 70;
     const photo = await load(await mediaSrc(d.cover));
     if (photo) { cover(g, photo, inner, y, iw, 500); y += 530; }
     g.fillStyle = C.ink; g.font = FONT(800, 76, true);
@@ -92,7 +92,7 @@ export async function makeStory(kind, d) {
     g.font = FONT(600, 40); g.fillStyle = C.mute;
     for (const l of d.lines) y = wrap(g, l, inner, y + 10, iw, 52, 2);
     if (d.count) { g.fillStyle = C.acc; g.font = FONT(700, 42); g.fillText(`${d.count} confirmado${d.count === 1 ? "" : "s"}`, inner, y + 40); y += 60; }
-    if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText("Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); y += 190; }
+    if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText(d.ownerLabel || "Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); y += 190; }
   } else {
     // ficha do operador
     const a = await load(await mediaSrc(d.user.photo));

@@ -488,3 +488,8 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 /* Normas da comunidade no cadastro */
 .normas{margin:0 0 14px;padding-left:22px;display:grid;gap:8px;line-height:1.45}
 .normas li::marker{color:var(--acc);font-weight:700}
+
+/* botão de compartilhar na página do campo */
+.fhead{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+.fshare{flex:none;width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mute);box-shadow:none;text-shadow:none;margin-top:2px}
+.fshare:hover{color:var(--acc);border-color:var(--acc)}

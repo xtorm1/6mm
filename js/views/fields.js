@@ -56,7 +56,7 @@ export async function renderField(el, id, alive) {
   el.innerHTML = `<p style="margin:0 0 10px"><a href="#campos">← Campos</a></p>
     <article class="card">
       ${f.photos?.length ? `<div class="covers ${f.photos.length === 1 ? "one" : ""}" style="margin:-14px -14px 12px">${f.photos.map(p => img(p, "", f.name)).join("")}</div>` : ""}
-      <h2 style="margin:0">🏞️ ${esc(f.name)}</h2>
+      <div class="fhead"><h2 style="margin:0">🏞️ ${esc(f.name)}</h2><button class="fshare" id="fsh" aria-label="Compartilhar campo" title="Compartilhar campo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button></div>
       <p class="meta" style="margin:4px 0 8px">${esc(locOf(f))}${f.uf !== "EX" ? " · " + esc(regionOf(f.uf)) : ""}</p>
       ${f.address ? `<p style="margin:0 0 8px">${esc(f.address)} · <a href="${esc(safeUrl(f.maps) || mapsUrl(f.address + " " + locOf(f)))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>` : ""}
       ${f.desc ? `<p class="txt">${linkify(f.desc)}</p>` : ""}
@@ -67,10 +67,33 @@ export async function renderField(el, id, alive) {
     <h3 class="sub">Próximos eventos aqui</h3>${prox.length ? `<div class="col">${prox.map(evRow).join("")}</div>` : '<p class="meta">Nenhum evento marcado neste campo.</p>'}
     <h3 class="sub">Eventos que já aconteceram</h3>${past.length ? `<div class="col">${past.map(evRow).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>'}`;
   $("#fe", el)?.addEventListener("click", () => fieldForm(f));
+  $("#fsh", el)?.addEventListener("click", () => shareField(f, us[f.author], prox));
   $("#fd", el)?.addEventListener("click", async () => {
     if (!await confirmBox("Apagar este campo? Os eventos continuam, mas perdem o vínculo com ele.", "Apagar")) return;
     try { await deleteDoc(doc(db, "fields", id)); dropMedia(f.photos); cache = null; toast("Campo apagado."); location.hash = "#campos"; } catch (e) { toast(errMsg(e)); }
   });
+}
+
+// compartilhar campo: story com a foto ou só o link
+async function shareField(f, owner, prox) {
+  const pick = await new Promise(res => modal("Compartilhar campo", `<div class="shopts">
+    <button class="pri" data-pick="story">📲 Story do campo<small>Imagem pronta para Instagram ou WhatsApp Status</small></button>
+    <button class="ghost" data-pick="link">🔗 Enviar o link<small>WhatsApp, Direct, Telegram…</small></button></div>`,
+    (bx, close) => bx.onclick = e => { const p = e.target.closest("[data-pick]"); if (p) { res(p.dataset.pick); close(); } }, () => res(null)));
+  const nx = prox[0];
+  if (pick === "story") {
+    import("../story.js").then(m => m.shareStory("evento", {
+      label: "CAMPO DE AIRSOFT", ownerLabel: "Responsável", name: f.name, cover: f.photos?.[0],
+      user: owner ? { id: f.author, ...owner } : null,
+      lines: [locOf(f), f.desc || "", nx ? "Próximo jogo: " + nx.name : ""].filter(Boolean)
+    }));
+    return;
+  }
+  if (pick !== "link") return;
+  const url = `${location.origin}${location.pathname}#campo/${f.id}`;
+  const text = `🏞️ ${f.name} · ${locOf(f)}${nx ? `\nPróximo jogo: ${nx.name}` : ""}\nVeja fotos, regras e eventos no 6mm:`;
+  if (navigator.share) { try { await navigator.share({ title: f.name + " · 6mm", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  if (navigator.clipboard) { await navigator.clipboard.writeText(url).catch(() => { }); toast("Link do campo copiado!"); }
 }
 
 function fieldForm(f = null) {
