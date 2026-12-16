@@ -435,3 +435,9 @@ a.htag{color:var(--acc);font-weight:600;text-decoration:none}
 .fpsl b{font-size:17px;letter-spacing:.03em;margin-bottom:2px}
 .fpsl span{font-size:16px;padding:8px 12px}
 .fpsg label{font-size:16px;font-weight:700}
+/* classes ainda maiores: briefing (FPS) e patches do perfil */
+.fpsl b{font-size:21px}
+.fpsl span{font-size:17px}
+.fpsg label{font-size:18px}
+.patch{font-size:17px;padding:8px 13px}
+.patch svg{width:20px;height:20px}
