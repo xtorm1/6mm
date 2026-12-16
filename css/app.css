@@ -455,3 +455,4 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .covers.one.tall img:not(.bgblur){object-fit:contain}
 .covers.one .bgblur{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.6);transform:scale(1.15);pointer-events:none}
 .covers img{cursor:zoom-in}
+.covers.one{border-radius:12px 12px 0 0}.covers.one img{border-radius:0!important}
