@@ -76,7 +76,7 @@ export async function renderField(el, id, alive) {
 function fieldForm(f = null) {
   const ed = !!f, v = k => esc(ed ? f[k] || "" : "");
   modal(ed ? "Editar campo" : "Novo campo de jogo", `<form>
-    ${S.admin ? ownerBox() : ""}
+    ${S.admin ? ownerBox(ed ? "Responsável (só admin)" : "Equipe ou Associação responsável (obrigatório)") : ""}
     <label>Nome do campo<input name="n" required maxlength="80" value="${v("name")}"></label>
     <label>Estado<select name="uf" required>${ufOptions(ed ? f.uf : (S.me.uf || ""))}</select></label>
     <label>Cidade<span class="citw"></span></label>
@@ -98,6 +98,8 @@ function fieldForm(f = null) {
         for (const x of files) photos.push(await saveMedia(x, S.user.uid, 1280));
         const data = { name: fm.n.value.trim(), uf, mun, region: regionOf(uf), address: fm.a.value.trim(), maps: safeUrl(fm.m.value), desc: fm.d.value.trim(), rules: fm.r.value.trim(), ...(photos.length || !ed ? { photos } : {}) };
         const owner = newOwner();
+        // campo sempre pertence a uma Equipe ou Associação: o admin só cadastra em nome de uma delas
+        if (!ed && S.admin && !owner && !["equipe", "associacao"].includes(S.me.type)) throw new Error("Escolha a Equipe ou Associação responsável pelo campo.");
         if (ed) {
           await updateDoc(doc(db, "fields", f.id), { ...data, ...(owner ? { author: owner } : {}) });
           if (photos.length) dropMedia(f.photos);
