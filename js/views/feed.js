@@ -314,6 +314,7 @@ export async function renderFeed(el, _, alive) {
   let sort = "recentes", tf = "todos", kf = "", pub = [], priv = [];
   el.innerHTML = `<div class="col">
     <div id="nextev"></div>
+    <div id="top5"></div>
     <form class="card" id="comp">
       <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
       <textarea name="t" data-mention rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento… Use @ para marcar alguém." aria-label="Nova publicação"></textarea>
@@ -333,6 +334,8 @@ export async function renderFeed(el, _, alive) {
     <div class="chips" id="tf">${[["todos", "Todos"], ...Object.entries(TYPES)].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div id="posts"><p class="meta">Carregando publicações…</p></div><div id="more" style="margin:4px 0 20px"></div></div>`;
   nextEvent($("#nextev", el)).catch(() => { });
+  // Top 5 mais assíduos (1 leitura: resumo guardado em public/home)
+  getDoc(doc(db, "public", "home")).then(h => h.exists() && h.data().top ? import("../presenca.js").then(m => m.topCard($("#top5", el), h.data().top)) : null).catch(() => { });
   // Feed em partes: 15 publicações ao vivo + "Carregar mais"
   const PAGE = 15, live = new Map();
   let older = [], noMore = false;

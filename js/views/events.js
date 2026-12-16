@@ -160,6 +160,7 @@ export async function renderEvents(el, _, alive, one = null) {
   $("#ne", el)?.addEventListener("click", () => org ? eventForm() : lockedEvent());
   $("#cal", el)?.addEventListener("click", openCalendar);
   $("#rkb", el)?.addEventListener("click", () => openRanking().catch(e => toast(errMsg(e))));
+  try { if (!one && sessionStorage.getItem("6mm:openrank")) { sessionStorage.removeItem("6mm:openrank"); openRanking().catch(() => { }); } } catch { }
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     const me = S.user.uid;

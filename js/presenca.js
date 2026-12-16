@@ -188,6 +188,35 @@ export function rankingAssiduidade(box) {
   draw();
 }
 
+// Top 5 de cada divisão (Brasil todo), guardado em public/home pelo admin para o Feed ler com 1 leitura
+export async function topAssiduos() {
+  const ano = anoAtual(), out = { ano };
+  for (const div of ["operacao", "aberto"]) {
+    const rows = await rankRows(ano, div, ""), us = await getUsers(rows.slice(0, 15).map(r => r.u));
+    out[div] = rows.filter(r => us[r.u]?.type === "operador").slice(0, 5);
+  }
+  return out;
+}
+
+export async function topCard(box, top) {
+  if (!top || !box.isConnected || (!top.operacao?.length && !top.aberto?.length)) return;
+  let div = top.operacao?.length ? "operacao" : "aberto";
+  const us = await getUsers([...(top.operacao || []), ...(top.aberto || [])].map(r => r.u));
+  const draw = () => {
+    const l = (top[div] || []).filter(r => us[r.u]);
+    box.innerHTML = `<div class="card top5"><div class="t5h"><b>🏆 Mais assíduos de ${top.ano}</b>
+      <div class="chips"><button data-d="operacao" class="${div === "operacao" ? "on" : ""}">⚔️ Operações</button><button data-d="aberto" class="${div === "aberto" ? "on" : ""}">🎯 Abertos</button></div></div>
+      ${l.length ? `<div class="t5">${l.map((r, i) => `<a href="#perfil/${esc(r.u)}" class="t5i p${i + 1}"><span class="t5p">${i + 1}º</span>${avatar(us[r.u])}<b>${esc((us[r.u].callsign || us[r.u].name).split(" ")[0])}</b><small>${r.n} ${r.n === 1 ? "jogo" : "jogos"}</small></a>`).join("")}</div>`
+        : '<p class="meta" style="margin:6px 0 0">Ninguém pontuou nesta divisão ainda. Seja o primeiro!</p>'}
+      <a class="t5all" href="#eventos" data-openrank="1">Ver ranking completo →</a></div>`;
+  };
+  draw();
+  box.onclick = e => {
+    const b = e.target.closest("[data-d]"); if (b) { div = b.dataset.d; draw(); return; }
+    if (e.target.closest("[data-openrank]")) try { sessionStorage.setItem("6mm:openrank", "1"); } catch { }
+  };
+}
+
 // admin: medalha de temporada para os 3 mais assíduos de cada divisão (Brasil todo)
 async function seasonMedals(ano) {
   const bt = writeBatch(db); let n = 0;

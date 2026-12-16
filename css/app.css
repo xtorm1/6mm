@@ -515,3 +515,16 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .pat.off{background:light-dark(#e8e1cc,#2c3020);color:var(--mute);text-transform:none;letter-spacing:0;font-weight:600}
 .chip.palavra{background:#ff6b1a;color:#fff}
 .chrow .x.on{background:#c0392b;color:#fff;border:1px solid #c0392b;border-radius:10px;font-weight:700;text-decoration:none}
+
+/* Top 5 mais assíduos no Feed */
+.top5{padding:12px 14px}
+.t5h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.t5h .chips{margin:0}.t5h .chips button{padding:4px 10px;font-size:13px;min-height:30px}
+.t5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 6px}
+.t5i{display:grid;justify-items:center;gap:2px;text-decoration:none;color:var(--ink);text-align:center;min-width:0}
+.t5i .av{width:46px;height:46px;border:3px solid var(--line)}
+.t5i.p1 .av{border-color:#d4a52a}.t5i.p2 .av{border-color:#a9b0b8}.t5i.p3 .av{border-color:#b0753a}
+.t5i b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t5i small{font-size:11.5px;color:var(--mute)}
+.t5p{font:800 13px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.t5all{display:inline-block;font-size:13.5px;font-weight:700;color:var(--acc)}
