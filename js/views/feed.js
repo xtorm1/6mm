@@ -189,7 +189,8 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
 // foto única: ajusta a proporção quando a imagem carrega; muito alta → inteira, com laterais desfocadas
 document.addEventListener("load", e => {
   const im = e.target; if (im.tagName !== "IMG" || im.classList.contains("bgblur")) return;
-  const box = im.closest?.(".pics.n1 .one"); if (!box || !im.naturalWidth) return;
+  // vale para a foto única dos posts e para a capa única dos eventos e campos
+  const box = im.closest?.(".pics.n1 .one, .covers.one"); if (!box || !im.naturalWidth) return;
   const r = im.naturalWidth / im.naturalHeight;
   box.style.aspectRatio = String(Math.min(1.91, Math.max(0.8, r)));
   if (r < 0.8 && !box.querySelector(".bgblur")) {
@@ -201,7 +202,7 @@ document.addEventListener("load", e => {
 
 // visualizador: tocar numa foto de publicação mostra a imagem inteira, sem corte
 document.addEventListener("click", e => {
-  const im = e.target.closest?.(".pics img"); if (!im || !im.src) return;
+  const im = e.target.closest?.(".pics img, .covers img"); if (!im || !im.src || im.classList.contains("bgblur")) return;
   const lb = document.createElement("div");
   lb.className = "lb"; lb.innerHTML = `<img src="${im.src}" alt=""><button class="x" aria-label="Fechar">✕</button>`;
   lb.onclick = () => lb.remove();

@@ -449,3 +449,9 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .pics.n1 .one.tall img:not(.bgblur){object-fit:contain}
 .pics.n1 .one .bgblur{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.6);transform:scale(1.15);pointer-events:none}
 .pics.n1 .one img:not(.bgblur){background:transparent}
+/* capa única de evento/campo: formato original (como a foto única dos posts) */
+.covers.one{position:relative;overflow:hidden;aspect-ratio:16/9;background:#0d100a}
+.covers.one img{width:100%;height:100%;object-fit:cover;position:relative;background:transparent;cursor:zoom-in}
+.covers.one.tall img:not(.bgblur){object-fit:contain}
+.covers.one .bgblur{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.6);transform:scale(1.15);pointer-events:none}
+.covers img{cursor:zoom-in}
