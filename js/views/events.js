@@ -10,6 +10,7 @@ import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
 const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 import { mountPosts } from "./feed.js";
+import { DIVS, divOf, isOp, chamadaBtn, openChamada, rankingAssiduidade } from "../presenca.js";
 
 // Briefing: mapa tático, cronograma, regras e FPS por classe
 // limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
@@ -38,7 +39,15 @@ async function openRanking() {
   const ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
   const fim = new Date(ini); fim.setMonth(fim.getMonth() + 1);
   const mes = ini.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-  modal("🏆 Ranking de " + mes, `<label>Estado<select id="rkuf"><option value="">Todo o Brasil</option>${ufOptions("").replace('<option value="">Escolha…</option>', "")}</select></label><div id="rk"><p class="meta">Calculando…</p></div>`, async b => {
+  modal("🏆 Ranking", `<div class="chips" id="rkt"><button data-t="a" class="on">🎯 Assiduidade</button><button data-t="m">📅 Eventos do mês</button></div>
+    <label>Estado<select id="rkuf"><option value="">Todo o Brasil</option>${ufOptions("").replace('<option value="">Escolha…</option>', "")}</select></label>
+    <div id="rkA"></div><div id="rkM" hidden><p class="meta" style="margin:0 0 6px">Equipes e Associações que mais movimentaram ${esc(mes)}.</p><div id="rk"><p class="meta">Calculando…</p></div></div>`, async b => {
+    rankingAssiduidade(b.querySelector("#rkA"));
+    b.querySelector("#rkt").onclick = e => {
+      const t = e.target.closest("button"); if (!t) return;
+      b.querySelectorAll("#rkt button").forEach(x => x.classList.toggle("on", x === t));
+      b.querySelector("#rkA").hidden = t.dataset.t !== "a"; b.querySelector("#rkM").hidden = t.dataset.t !== "m";
+    };
     let rows = [];
     try {
       const s = await getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.fromDate(ini)), where("start", "<", Timestamp.fromDate(fim)), limit(200)));
@@ -55,11 +64,10 @@ async function openRanking() {
         <p class="meta">Pontos: cada evento criado no mês vale 10, cada presença confirmada vale 1.</p>`
         : '<div class="empty"><h3>Sem eventos este mês</h3><p>Crie um evento e coloque sua equipe no topo!</p></div>';
     };
-    b.querySelector("#rkuf").onchange = draw; draw();
+    b.querySelector("#rkuf").addEventListener("change", draw); draw();
   });
 }
 
-// link direto de um evento (#evento/ID), usado para compartilhar no WhatsApp
 // operador comum vê o botão apagado e entende quem pode criar eventos
 function lockedEvent() {
   modal("🔒 Criar evento", `<p>Criar eventos é prerrogativa de <b>Equipes</b> e <b>Associações</b>.</p>
@@ -67,6 +75,7 @@ function lockedEvent() {
     <div class="row"><button class="pri" data-close>Entendi</button></div>`);
 }
 
+// link direto de um evento (#evento/ID), usado para compartilhar no WhatsApp
 export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
 
 export async function renderEvents(el, _, alive, one = null) {
@@ -84,6 +93,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
       <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${ev.city ? `${esc(ev.city)}/${esc(ev.uf)}` : esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
+      <span class="chip div-${divOf(ev)}">${DIVS[divOf(ev)]}</span>
       ${ev.field ? `<a class="chip evtag" href="#campo/${esc(ev.field)}">🏞️ ${esc(ev.fieldName || "Campo")}</a>` : ""}
       ${userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
@@ -97,6 +107,7 @@ export async function renderEvents(el, _, alive, one = null) {
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
+        ${chamadaBtn(ev)}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
         ${mine || S.admin ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
@@ -173,6 +184,7 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (x && (x.author === me || S.admin)) eventForm(x, [], true); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
       if (b.dataset.newev) eventForm();
+      if (b.dataset.chamada) { const x = evs.find(y => y.id === b.dataset.chamada); if (x) openChamada(x, rsvps[x.id] || []); }
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
       if (b.dataset.story) {
         const x = evs.find(y => y.id === b.dataset.story);
@@ -209,6 +221,9 @@ function eventForm(ev = null, going = [], cl = false) {
       <input id="ownq" autocomplete="off" placeholder="Transferir para: nome da equipe ou @nome">
       <div id="ownres" class="ownres"></div></fieldset>` : ""}
     <label>Nome do evento<input name="n" required maxlength="120" value="${v("name")}"></label>
+    <fieldset><legend>Tipo de jogo (vale para o ranking de assiduidade)</legend><div class="seg tipoev">
+      <label><input type="radio" name="tipo" value="operacao" ${ed && isOp(ev) ? "checked" : ""} required><span>⚔️ Operação<small>mínimo de 3 horas de jogo</small></span></label>
+      <label><input type="radio" name="tipo" value="aberto" ${ed && !isOp(ev) ? "checked" : ""}><span>🎯 Jogo Aberto<small>jogo mais simples, sem critério</small></span></label></div></fieldset>
     <label>Descrição (regras, limite de FPS, briefing)<textarea name="d" rows="4" maxlength="3000" required>${v("desc")}</textarea></label>
     <label>Campo de jogo (opcional)<select name="fld"><option value="">Nenhum / outro local</option></select><small class="meta">Escolhendo um campo cadastrado, o endereço é preenchido. <a href="#campos" data-close>Cadastrar campo</a></small></label>
     <label>Local (endereço)<input name="a" required maxlength="200" value="${v("address")}"></label>
@@ -299,6 +314,7 @@ function eventForm(ev = null, going = [], cl = false) {
         end = new Date(`${f.dt2.value || f.dt.value}T${tv("hr2") || "23:59"}`);
         if (isNaN(end) || end <= start) return toast("O término precisa ser depois do início.");
       }
+      if (f.tipo.value === "operacao" && (!end || end - start < 3 * 36e5)) return toast("Operação precisa ter hora de término e pelo menos 3 horas de jogo. Se for mais curto, escolha Jogo Aberto.");
       btn.disabled = true; btn.textContent = upd ? "Salvando…" : "Criando…";
       try {
         const owner = newOwner?.id || (ed ? ev.author : S.user.uid);
@@ -310,7 +326,7 @@ function eventForm(ev = null, going = [], cl = false) {
         const data = {
           name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, city: (f.city?.value || "").trim(), maps: safeUrl(f.m.value),
           start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value),
-          field: f.fld.value || null, fieldName: f.fld.value ? f.fld.selectedOptions[0].textContent.replace(/ \(.*\)$/, "") : ""
+          tipo: f.tipo.value === "operacao" ? "operacao" : "aberto", field: f.fld.value || null, fieldName: f.fld.value ? f.fld.selectedOptions[0].textContent.replace(/ \(.*\)$/, "") : ""
         };
         // briefing
         const oldMap = ed ? ev.briefing?.map || "" : "";

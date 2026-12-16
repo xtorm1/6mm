@@ -184,6 +184,8 @@ export function enterApp(me) {
   if (S.admin) refreshHome().catch(() => { });
   vespera().catch(() => { });
   if (!S.me.handle) autoHandle().catch(() => { });
+  // presença em jogos confirmados cujo prazo de chamada já passou
+  if (S.me.type === "operador") setTimeout(() => import("./presenca.js").then(m => m.autoCredit()).catch(() => { }), 4000);
   drawVerify();
   stopGlobal(); startGlobal();
   if (!location.hash || location.hash === "#entrar") location.hash = "#feed"; else route();

@@ -117,6 +117,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         const p = find(d.delpost);
         await deleteDoc(doc(db, "posts", d.delpost));
         if (p?.author === me() || S.admin) dropMedia(p?.media);
+        if (p?.event && p.author === me()) import("../presenca.js").then(m => m.dropPostCredit(p.event, p.id)).catch(() => { });
         posts = posts.filter(x => x.id !== d.delpost); onRemove?.(d.delpost); draw(); toast("Publicação apagada.");
         return;
       }
@@ -183,6 +184,8 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
     ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
+  // publicação marcando um jogo: vale como presença no ranking (do dia do jogo até 10 dias depois)
+  if (extra.event) import("../presenca.js").then(m => m.creditByPost(extra.event, ref.id)).catch(() => { });
   return ref.id;
 }
 
@@ -209,13 +212,14 @@ document.addEventListener("click", e => {
   document.body.append(lb);
 });
 
-// eventos para "Marcar evento": os que a pessoa confirmou presença ou organizou, dos últimos 60 dias em diante (inclui futuros)
+// eventos para "Marcar evento": os que a pessoa confirmou presença ou organizou (qualquer data)
+// e todos os jogos dos últimos 30 dias (quem foi sem confirmar no app também pode marcar e contar presença)
 async function myRecentEvents() {
-  const me = S.user.uid, desde = Date.now() - 60 * 864e5, going = S.me.going || [];
+  const me = S.user.uid, desde = Date.now() - 30 * 864e5, going = S.me.going || [];
   const [byId, mine, prox] = await Promise.all([
     Promise.all(going.slice(-20).map(i => getDoc(doc(db, "events", i)).catch(() => null))),
     getDocs(query(collection(db, "events"), where("author", "==", me), limit(20))).catch(() => null),
-    getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.fromMillis(desde)), orderBy("start"), limit(15))).catch(() => null)
+    getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.fromMillis(desde)), orderBy("start"), limit(40))).catch(() => null)
   ]);
   const map = new Map();
   byId.filter(d => d?.exists()).forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
@@ -223,11 +227,12 @@ async function myRecentEvents() {
   // presenças confirmadas antes do registro em "going": confere direto no evento e já acerta o registro
   const extra = (prox?.docs || []).filter(d => !map.has(d.id));
   const rs = await Promise.all(extra.map(d => getDoc(doc(db, "events", d.id, "rsvps", me)).catch(() => null)));
-  for (let i = 0; i < extra.length; i++) if (rs[i]?.exists()) {
+  for (let i = 0; i < extra.length; i++) {
     const d = extra[i]; map.set(d.id, { id: d.id, ...d.data() });
-    if (!going.includes(d.id)) { updateDoc(doc(db, "users", me), { evCount: increment(1), going: arrayUnion(d.id), evLast: d.id }).catch(() => { }); S.me.going = [...(S.me.going || []), d.id]; S.me.evCount = (S.me.evCount || 0) + 1; }
+    if (rs[i]?.exists() && !going.includes(d.id)) { updateDoc(doc(db, "users", me), { evCount: increment(1), going: arrayUnion(d.id), evLast: d.id }).catch(() => { }); S.me.going = [...(S.me.going || []), d.id]; S.me.evCount = (S.me.evCount || 0) + 1; }
   }
-  return [...map.values()].filter(e => e.start.toMillis() >= desde).sort((a, b) => a.start.toMillis() - b.start.toMillis());
+  // só jogos que já começaram ou são de hoje em diante; mais recentes primeiro
+  return [...map.values()].sort((a, b) => b.start.toMillis() - a.start.toMillis()).slice(0, 40);
 }
 
 // ---------- editar publicação: texto, tipo e fotos (tirar ou acrescentar, até 4) ----------
@@ -237,7 +242,7 @@ function editPost(p, done) {
     <label>Texto<textarea name="t" rows="5" maxlength="3000" data-mention>${esc(plainText(p.text || ""))}</textarea></label>
     <label>Tipo<select name="k"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}" ${k === p.kind ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
     <label>Evento (álbum)<select name="ev"><option value="">Nenhum evento</option>${p.event ? `<option value="${esc(p.event)}" selected>📷 ${esc(p.eventName || "Evento marcado")}</option>` : ""}</select>
-      <small class="meta">Aparecem os eventos em que você confirmou presença ou que organizou (dos últimos 60 dias em diante).</small></label>
+      <small class="meta">Aparecem os jogos dos últimos 30 dias e os que você confirmou ou organizou. Marcando o jogo até 10 dias depois dele, a publicação conta presença no ranking.</small></label>
     ${old.length ? `<p class="meta" style="margin:0 0 4px">Fotos: toque em <b>Tirar</b> nas que quiser remover.</p><div class="epics">${old.map(m => `<label class="epic">${img(m, "", "")}<span><input type="checkbox" name="rm" value="${esc(m)}"> Tirar</span></label>`).join("")}</div>` : ""}
     <label>Acrescentar fotos (o total fica em até 4)<input type="file" name="f" accept="image/*" multiple></label>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div></form>`, (b, close) => {
@@ -265,6 +270,7 @@ function editPost(p, done) {
           event: f.ev.value || deleteField(), eventName: f.ev.value ? evName.slice(0, 120) : deleteField() };
         await updateDoc(doc(db, "posts", p.id), np);
         dropMedia([...rm]);
+        if ((f.ev.value || "") !== (p.event || "")) import("../presenca.js").then(async m => { await m.dropPostCredit(p.event, p.id); if (f.ev.value) m.creditByPost(f.ev.value, p.id); }).catch(() => { });
         ids.filter(u => !before.has(u) && u !== S.user.uid).forEach(u => notify(u, "mention_post", p.id, ""));
         close(); toast("Publicação atualizada!");
         done({ text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true, event: f.ev.value || undefined, eventName: f.ev.value ? evName : undefined });

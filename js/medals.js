@@ -16,6 +16,7 @@ const I = {
   veterano: '<path d="M4 8l8-5 8 5M4 14l8-5 8 5M4 20l8-5 8 5" stroke-width="2.2"/>',
   eventos: '<rect x="3" y="5" width="18" height="16" rx="2" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-5" stroke-width="2"/>',
   recruta: '<circle cx="9" cy="8" r="4" stroke-width="2"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" stroke-width="2"/>',
+  assiduo: '<path d="M12 2.5l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 16.8l-5.6 2.9 1.1-6.2L3 9.1l6.2-.9z" stroke-width="2"/>',
   completo: '<path d="M4 12.5l5 5L20 6.5" stroke-width="3"/>'
 };
 // Ícones das classes e especialidades (patches do perfil)
@@ -112,3 +113,8 @@ export function recruiterMedal(n) {
   return medal("recruta", TIER[t[1]][1], t[2], TIER[t[1]][0]);
 }
 export const completeMedal = () => medal("completo", "#3b4321", "Perfil completo", "#cdb98d");
+// Temporada: os 3 mais assíduos do ano em cada divisão (Operações / Jogos Abertos)
+export function seasonMedal(pos, div, ano) {
+  const t = TIER[["ouro", "prata", "bronze"][pos - 1] || "bronze"];
+  return medal("assiduo", t[1], `${pos}º ${div === "operacao" ? "Operações" : "Jogos Abertos"} ${ano}`, t[0]);
+}

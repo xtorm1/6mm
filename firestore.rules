@@ -169,17 +169,62 @@ service cloud.firestore {
     // números da tela de entrada (atualizados pelo admin)
     match /public/{doc} { allow read: if true; }
 
+    // ---------- presença em jogos: ranking de assiduidade ----------
+    function evDoc(e) { return get(/databases/$(database)/documents/events/$(e)).data; }
+    function evEnd(ev) { return ev.get('end', null) == null ? ev.start : ev.end; }
+    // dia do início do jogo (meia-noite, horário de Brasília) e prazo de 10 dias depois do fim
+    function dayStartMs(ev) { return ev.start.toMillis() - ((ev.start.toMillis() - 10800000) % 86400000); }
+    function prazoMs(ev) { return evEnd(ev).toMillis() + 864000000; }
+    function inWindow(ev) { return request.time.toMillis() >= dayStartMs(ev) && request.time.toMillis() <= prazoMs(ev); }
+    // Operação: no mínimo 3 horas; eventos antigos sem tipo seguem a duração
+    function isOpEv(ev) { return ev.get('tipo', '') == 'operacao' || (ev.get('tipo', '') == '' && evEnd(ev).toMillis() - ev.start.toMillis() >= 10800000); }
+    function tipoOk() {
+      let d = request.resource.data;
+      return d.get('tipo', 'aberto') in ['aberto', 'operacao']
+        && (d.get('tipo', 'aberto') != 'operacao' || (d.get('end', null) != null && d.end.toMillis() - d.start.toMillis() >= 10800000));
+    }
+    function presBase(id) {
+      let d = request.resource.data;
+      let ev = evDoc(d.ev);
+      return id == d.ev + '_' + d.uid && d.keys().hasOnly(['ev', 'uid', 'ok', 'via', 'div', 'ano', 'day', 'uf', 'by', 'ts', 'post'])
+        && d.ok is bool && d.ano is int && str(d.day, 10, 10) && str(d.uf, 0, 3) && d.by == uid() && isNow(d.ts)
+        && d.div == (isOpEv(ev) ? 'operacao' : 'aberto');
+    }
+    function isOrganizer(e) { return evDoc(e).author == uid(); }
+    match /presencas/{id} {
+      allow read: if true;
+      allow create: if active() && presBase(id) && (
+        // organizador: chamada do dia do jogo até 10 dias depois do fim
+        (request.resource.data.via == 'chamada' && isOrganizer(request.resource.data.ev) && inWindow(evDoc(request.resource.data.ev)))
+        // operador: publicação marcando o jogo, do dia do jogo até 10 dias depois
+        || (request.resource.data.via == 'post' && request.resource.data.uid == uid() && request.resource.data.ok == true && myType() == 'operador'
+            && inWindow(evDoc(request.resource.data.ev))
+            && get(/databases/$(database)/documents/posts/$(request.resource.data.post)).data.author == uid()
+            && get(/databases/$(database)/documents/posts/$(request.resource.data.post)).data.event == request.resource.data.ev)
+        // operador confirmado: passado o prazo sem chamada do organizador, a confirmação vale como presença
+        || (request.resource.data.via == 'auto' && request.resource.data.uid == uid() && request.resource.data.ok == true && myType() == 'operador'
+            && request.time.toMillis() > prazoMs(evDoc(request.resource.data.ev))
+            && exists(/databases/$(database)/documents/events/$(request.resource.data.ev)/rsvps/$(uid()))));
+      allow update: if active() && isOrganizer(resource.data.ev) && inWindow(evDoc(resource.data.ev))
+        && onlyKeys(['ok', 'via', 'by', 'ts']) && request.resource.data.ok is bool && request.resource.data.via == 'chamada'
+        && request.resource.data.by == uid() && isNow(request.resource.data.ts);
+      allow delete: if signed() && (isAdmin() || (isOrganizer(resource.data.ev) && inWindow(evDoc(resource.data.ev)))
+        || (resource.data.uid == uid() && resource.data.via == 'post' && resource.data.ok == true));
+    }
+
     match /events/{id} {
       // quem ainda não entrou vê só os próximos jogos na tela de entrada (no máximo 6 por consulta)
       allow get: if true;
       allow list: if true;
       allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
-        && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2;
-      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
+        && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2 && tipoOk();
+      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid() && tipoOk();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
       match /rsvps/{u} {
         allow read: if true; // modo visitante: aberto para leitura
-        allow create, delete: if active() && u == uid();
+        // confirmar só até o fim do jogo (presença depois disso é pela chamada ou por publicação)
+        allow create: if active() && u == uid() && request.time.toMillis() <= evEnd(evDoc(id)).toMillis() + 43200000;
+        allow delete: if active() && u == uid();
       }
     }
 
@@ -274,7 +319,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

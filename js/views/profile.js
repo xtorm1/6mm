@@ -5,7 +5,7 @@ import {
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
 import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers, syncMemberFollows } from "../data.js";
-import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, PATCH_ICON } from "../medals.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, seasonMedal, PATCH_ICON } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
 const adminDeleteProfile = id => import("./admin.js").then(m => m.adminDeleteProfile(id));
@@ -134,7 +134,7 @@ export async function renderProfile(el, id, alive) {
       ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
     </div>`;
     // vínculos por tipo
-    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
+    if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
       body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
@@ -149,7 +149,7 @@ export async function renderProfile(el, id, alive) {
     if (t === "armeiro" || u.armeiro) body += `<h3 class="sub">Armeiro das Equipes</h3>${plist(V.armeiroDe)}${d.armserv ? `<div class="card" style="margin-top:10px"><b>Serviços de armeiro</b><p class="txt" style="margin:4px 0 0">${esc(d.armserv)}</p></div>` : ""}`;
     // medalhas e brasões
     const auto = [postMedal(nPosts || 0), eventsMedal(u.evCount || 0), recruiterMedal(nRec || 0), done ? completeMedal() : "", veteranMedal(u.createdAt?.toMillis?.())].join("");
-    const ev = awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
+    const ev = awards.filter(a => a.kind === "temporada").sort((a, b) => b.ano - a.ano || a.pos - b.pos).map(a => seasonMedal(a.pos, a.div, a.ano)).join("") + awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
     body = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}` + body;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">⭐ Avaliações</h3><div id="revs"><p class="meta">Carregando…</p></div>`;
@@ -169,6 +169,7 @@ export async function renderProfile(el, id, alive) {
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   if (canSee) {
+    if ($("#assid", el)) import("../presenca.js").then(m => m.assiduidade(id, mine)).then(h => { const b = $("#assid", el); if (b) b.innerHTML = h; }).catch(() => { const b = $("#assid", el); if (b) b.innerHTML = '<p class="meta">Não foi possível carregar.</p>'; });
     if ($("#gear", el)) import("./gear.js").then(m => m.mountLoadout($("#gear", el), id, mine)).catch(() => { });
     if ($("#revs", el)) import("./gear.js").then(m => m.mountReviews($("#revs", el), id, u)).catch(() => { });
     const list = mountPosts($("#uposts", el), '<p class="meta">Nenhuma publicação.</p>');
