@@ -291,7 +291,8 @@ service cloud.firestore {
       allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && verified() && request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp())
         && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
-      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid();
+      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid()
+        && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
     }
     match /favorites/{id} {

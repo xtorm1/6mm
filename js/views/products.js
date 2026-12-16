@@ -1,5 +1,5 @@
 // Market (antes "Produtos") de Lojistas e Armeiros: seções separadas, lojas favoritas, avisos para quem favoritou
-import { db, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from "../fb.js";
+import { db, doc, getDoc, setDoc, updateDoc, deleteField, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp } from "../fb.js";
 import { S, track, isType } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed, avatar, VERIF, SHARE_ICON, shareLink } from "../ui.js";
 import { notify, report } from "../data.js";
@@ -18,7 +18,7 @@ export function productCard(p, store) {
     ${ytEmbed(p.video)}
     <div class="row" style="justify-content:space-between;align-items:center"><small class="meta">${when(p.ts)}</small>
       <span>${link ? `<a class="pri" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">Comprar</a>` : ""}
-      ${mine || S.admin ? `<button class="x" data-delprod="${esc(p.id)}">Apagar</button>` : `<button class="x" data-repprod="${esc(p.id)}/${esc(p.author)}">Denunciar</button>`}</span></div>
+      ${mine || S.admin ? `<button class="ghost" data-editprod="${esc(p.id)}">Editar</button> <button class="x" data-delprod="${esc(p.id)}">Apagar</button>` : `<button class="x" data-repprod="${esc(p.id)}/${esc(p.author)}">Denunciar</button>`}</span></div>
   </article>`;
 }
 
@@ -92,42 +92,62 @@ export async function renderProducts(el, arg, alive) {
   $("#mside", el).onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.side === side) return; side = b.dataset.side; history.replaceState(null, "", side === "armeiro" ? "#market/armeiros" : side === "used" ? "#market/usados" : "#market"); draw(); if (side !== "used") people().catch(() => { }); };
   $("#pf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; filt = b.dataset.f; el.querySelectorAll("#pf button").forEach(x => x.classList.toggle("on", x === b)); draw(); };
   draw(); if (side !== "used") people().catch(() => { });
-  $("#np", el)?.addEventListener("click", () => side === "used" ? (usedCtl ? usedCtl.add() : toast("Carregando…")) : newProduct());
+  $("#np", el)?.addEventListener("click", () => side === "used" ? (usedCtl ? usedCtl.add() : toast("Carregando…")) : productForm());
   el.onclick = async e => {
     const b = e.target.closest("button"); if (!b) return;
     try {
       if (b.dataset.delprod) { if (!await confirmBox("Apagar este produto?", "Apagar")) return; const gone = all.find(x => x.id === b.dataset.delprod); await deleteDoc(doc(db, "products", b.dataset.delprod)); dropMedia(gone?.media); toast("Produto apagado."); }
+      if (b.dataset.editprod) { const p = all.find(x => x.id === b.dataset.editprod); if (p && (p.author === S.user.uid || S.admin)) productForm(p); return; }
       if (b.dataset.shprod) { const p = all.find(x => x.id === b.dataset.shprod); if (p) shareProduct(p, users[p.author]); return; }
       if (b.dataset.repprod) { const [ref, tg] = b.dataset.repprod.split("/"); report("product", ref, tg); }
     } catch (err) { toast(errMsg(err)); }
   };
 }
 
-function newProduct() {
-  modal("Novo produto", `<form>
-    <label>Nome do produto<input name="t" required maxlength="120"></label>
-    <label>Preço (R$)<input name="p" type="number" min="0" step="0.01" inputmode="decimal" required></label>
-    <label>Preço antigo (opcional, para mostrar como promoção)<input name="op" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 899,90"></label>
-    <label>Descrição<textarea name="d" rows="4" maxlength="2000"></textarea></label>
-    <label>Fotos (até 4)<input name="f" type="file" accept="image/*" multiple required></label>
-    <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" placeholder="https://youtube.com/…"></label>
-    <label>Link para comprar no e-commerce (opcional)<input name="l" type="url" maxlength="300" placeholder="https://…"></label>
-    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Publicar</button></div></form>`, (b, close) => {
+// novo produto ou edição (p): preço normal + preço promocional opcional (mostra "PROMOÇÃO −X%")
+function productForm(p = null) {
+  const ed = !!p, promo = ed && p.oldPrice > p.price, old = ed ? p.media || [] : [];
+  const v = k => esc(ed ? p[k] || "" : "");
+  modal(ed ? "Editar produto" : "Novo produto", `<form>
+    <label>Nome do produto<input name="t" required maxlength="120" value="${v("title")}"></label>
+    <div class="row" style="justify-content:stretch;margin:0;gap:10px">
+      <label style="flex:1">Preço normal (R$)<input name="n" type="number" min="0" step="0.01" inputmode="decimal" required value="${ed ? esc(promo ? p.oldPrice : p.price) : ""}"></label>
+      <label style="flex:1">Preço promocional (R$)<input name="pr" type="number" min="0" step="0.01" inputmode="decimal" placeholder="opcional" value="${promo ? esc(p.price) : ""}"></label></div>
+    <p class="meta" style="margin:-6px 0 10px">Em promoção? Coloque o valor com desconto no <b>preço promocional</b>. O anúncio mostra o preço normal riscado e o selo <b>PROMOÇÃO −%</b>. Deixe em branco quando a promoção acabar.</p>
+    <label>Descrição<textarea name="d" rows="4" maxlength="2000">${v("desc")}</textarea></label>
+    ${old.length ? `<p class="meta" style="margin:0 0 4px">Fotos: toque em <b>Tirar</b> nas que quiser remover.</p><div class="epics">${old.map(m => `<label class="epic">${img(m, "", "")}<span><input type="checkbox" name="rm" value="${esc(m)}"> Tirar</span></label>`).join("")}</div>` : ""}
+    <label>${ed ? "Acrescentar fotos (o total fica em até 4)" : "Fotos (até 4)"}<input name="f" type="file" accept="image/*" multiple ${ed ? "" : "required"}></label>
+    <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" placeholder="https://youtube.com/…" value="${v("video")}"></label>
+    <label>Link para comprar no e-commerce (opcional)<input name="l" type="url" maxlength="300" placeholder="https://…" value="${v("link")}"></label>
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Publicar"}</button></div></form>`, (b, close) => {
     b.querySelector("form").onsubmit = async e => {
-      e.preventDefault(); const f = e.target, btn = f.querySelector(".pri");
+      e.preventDefault(); const f = e.target, btn = f.querySelector(".pri"), label = btn.textContent;
       if (f.l.value && !safeUrl(f.l.value)) return toast("O link precisa começar com https://");
-      btn.disabled = true; btn.textContent = "Publicando…";
+      const normal = Number(f.n.value), pr = f.pr.value === "" ? null : Number(f.pr.value);
+      if (pr !== null && !(pr < normal)) return toast("O preço promocional precisa ser menor que o preço normal.");
+      const rm = new Set([...f.querySelectorAll('[name="rm"]:checked')].map(x => x.value));
+      const keep = old.filter(m => !rm.has(m)), add = [...f.f.files];
+      if (keep.length + add.length > 4) return toast(`Ficariam ${keep.length + add.length} fotos. O limite é 4.`);
+      if (!keep.length && !add.length) return toast("Coloque pelo menos uma foto.");
+      btn.disabled = true; btn.textContent = ed ? "Salvando…" : "Publicando…";
       try {
-        const media = [];
-        for (const file of [...f.f.files].slice(0, 4)) media.push(await saveMedia(file, S.user.uid));
-        const ref = doc(collection(db, "products"));
+        const media = [...keep];
+        for (const file of add) media.push(await saveMedia(file, S.user.uid));
         const title = f.t.value.trim();
-        await setDoc(ref, { author: S.user.uid, title, price: Number(f.p.value), ...(Number(f.op.value) > Number(f.p.value) ? { oldPrice: Number(f.op.value) } : {}), desc: f.d.value.trim(), media, video: safeUrl(f.v.value), link: safeUrl(f.l.value), ts: serverTimestamp() });
+        const data = { title, price: pr ?? normal, desc: f.d.value.trim(), media, video: safeUrl(f.v.value), link: safeUrl(f.l.value) };
+        if (ed) {
+          await updateDoc(doc(db, "products", p.id), { ...data, oldPrice: pr !== null ? normal : deleteField(), edited: serverTimestamp() });
+          dropMedia([...rm]);
+          close(); toast("Produto atualizado!");
+          return;
+        }
+        const ref = doc(collection(db, "products"));
+        await setDoc(ref, { author: S.user.uid, ...data, ...(pr !== null ? { oldPrice: normal } : {}), ts: serverTimestamp() });
         close(); toast("Produto publicado!");
         // avisa quem favoritou a loja
         const fs = await getDocs(query(collection(db, "favorites"), where("store", "==", S.user.uid), limit(300)));
         fs.docs.forEach(d => notify(d.data().user, "product", ref.id, title));
-      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Publicar"; }
+      } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };
   });
 }
