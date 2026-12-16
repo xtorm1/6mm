@@ -484,3 +484,7 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 
 /* botão de criar evento apagado para quem não é Equipe/Associação */
 .pri.locked{opacity:.45;filter:grayscale(.6);cursor:pointer}
+
+/* Normas da comunidade no cadastro */
+.normas{margin:0 0 14px;padding-left:22px;display:grid;gap:8px;line-height:1.45}
+.normas li::marker{color:var(--acc);font-weight:700}

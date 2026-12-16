@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'evCount', 'going', 'evLast', 'handle']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle']; }
     // @nome: só vale se o registro em /handles apontar para a própria pessoa
     function handleOk() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['handle'])
@@ -54,13 +54,14 @@ service cloud.firestore {
       allow create: if active() && id == uid()
         && request.resource.data.type in ['operador', 'equipe', 'associacao', 'lojista', 'armeiro']
         && str(request.resource.data.name, 2, 60) && request.resource.data.private is bool
-        && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt)
+        && isNow(request.resource.data.createdAt) && isNow(request.resource.data.termsAt) && isNow(request.resource.data.normasAt)
         && request.resource.data.keys().hasOnly(USER_KEYS().concat(['invitedBy']))
         && request.resource.data.get('evCount', 0) == 0 && request.resource.data.get('invitedBy', '') != uid();
       allow update: if active() && id == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(USER_KEYS()) && rsvpOk() && handleOk()
         && request.resource.data.type == resource.data.type
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.termsAt == resource.data.termsAt
+        && request.resource.data.get('normasAt', null) == resource.data.get('normasAt', null)
         && str(request.resource.data.name, 2, 60);
       allow delete: if isAdmin() || (signed() && id == uid());
     }

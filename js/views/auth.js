@@ -178,11 +178,23 @@ async function collect(f, type, prev = {}) {
   return { card, details };
 }
 
-export function renderOnboarding(el) {
+export function renderOnboarding(el, ok = false) {
+  // 1º passo: ciência das Normas da comunidade, antes de qualquer outra coisa
+  if (!ok) {
+    el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Normas da comunidade</h2><p>Antes de criar seu perfil, leia com atenção. Elas valem para todos no 6mm.</p></div></div>
+      <ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol>
+      <label class="terms"><input type="checkbox" id="nok"><span>Li e estou ciente das <b>Normas da comunidade</b> e me comprometo a respeitá-las.</span></label>
+      <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri" id="go" disabled>Continuar</button></div></div>`;
+    const ck = $("#nok", el), go = $("#go", el);
+    ck.onchange = () => { go.disabled = !ck.checked; };
+    go.onclick = () => { if (ck.checked) { renderOnboarding(el, true); scrollTo(0, 0); } };
+    $("#out", el).onclick = () => signOut(auth);
+    return;
+  }
   el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Crie seu perfil</h2><p>Escolha o tipo de perfil. Essa escolha é obrigatória e não pode ser mudada depois.</p></div></div>
     <form id="of"><div class="types">${Object.entries(TYPES).map(([k, l]) => `<label><input type="radio" name="type" value="${k}" required>${l}<small>${TYPE_DESC[k]}</small></label>`).join("")}</div>
     <div id="fields"><p class="meta">Escolha um tipo para continuar.</p></div>
-    <details style="margin-bottom:12px"><summary><b>Normas da comunidade</b></summary><ul>${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>
+    <details style="margin-bottom:12px"><summary>✅ Você deu ciência das <b>Normas da comunidade</b> (rever)</summary><ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol></details>
     <label class="terms"><input type="checkbox" name="terms" required><span>${esc(TERMS)}</span></label>
     <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri">Criar perfil</button></div></form></div>`;
   const f = $("#of", el);
@@ -199,7 +211,7 @@ export function renderOnboarding(el) {
       const batch = writeBatch(db);
       let inv = ""; try { inv = localStorage.getItem("6mm:convite") || ""; } catch { }
       if (inv === me) inv = "";
-      batch.set(doc(db, "users", me), { ...card, type, notif: true, createdAt: serverTimestamp(), termsAt: serverTimestamp(), ...(inv ? { invitedBy: inv } : {}) });
+      batch.set(doc(db, "users", me), { ...card, type, notif: true, createdAt: serverTimestamp(), termsAt: serverTimestamp(), normasAt: serverTimestamp(), ...(inv ? { invitedBy: inv } : {}) });
       batch.set(doc(db, "details", me), details);
       await batch.commit();
       if (inv) { notify(inv, "convite", me, card.name); try { localStorage.removeItem("6mm:convite"); } catch { } }
