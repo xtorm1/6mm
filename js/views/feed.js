@@ -1,7 +1,7 @@
 // Feed geral: publicar, reagir com emojis, comentar, compartilhar
 import {
   db, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot,
-  serverTimestamp, writeBatch, deleteField, increment, startAfter, Timestamp
+  serverTimestamp, writeBatch, deleteField, increment, startAfter, Timestamp, arrayUnion
 } from "../fb.js";
 import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange } from "../ui.js";
@@ -193,14 +193,25 @@ document.addEventListener("click", e => {
   document.body.append(lb);
 });
 
-// eventos que a pessoa confirmou e que começam até amanhã ou foram nos últimos 60 dias (para "Marcar evento")
+// eventos para "Marcar evento": os que a pessoa confirmou presença ou organizou, dos últimos 60 dias em diante (inclui futuros)
 async function myRecentEvents() {
-  const ids = (S.me.going || []).slice(-10);
-  if (!ids.length) return [];
-  const ds = await Promise.all(ids.map(i => getDoc(doc(db, "events", i)).catch(() => null)));
-  const now = Date.now();
-  return ds.filter(d => d?.exists()).map(d => ({ id: d.id, ...d.data() }))
-    .filter(e => e.start.toMillis() <= now + 864e5 && e.start.toMillis() >= now - 60 * 864e5).sort((a, b) => b.start.toMillis() - a.start.toMillis());
+  const me = S.user.uid, desde = Date.now() - 60 * 864e5, going = S.me.going || [];
+  const [byId, mine, prox] = await Promise.all([
+    Promise.all(going.slice(-20).map(i => getDoc(doc(db, "events", i)).catch(() => null))),
+    getDocs(query(collection(db, "events"), where("author", "==", me), limit(20))).catch(() => null),
+    getDocs(query(collection(db, "events"), where("start", ">=", Timestamp.fromMillis(desde)), orderBy("start"), limit(15))).catch(() => null)
+  ]);
+  const map = new Map();
+  byId.filter(d => d?.exists()).forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
+  mine?.docs.forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
+  // presenças confirmadas antes do registro em "going": confere direto no evento e já acerta o registro
+  const extra = (prox?.docs || []).filter(d => !map.has(d.id));
+  const rs = await Promise.all(extra.map(d => getDoc(doc(db, "events", d.id, "rsvps", me)).catch(() => null)));
+  for (let i = 0; i < extra.length; i++) if (rs[i]?.exists()) {
+    const d = extra[i]; map.set(d.id, { id: d.id, ...d.data() });
+    if (!going.includes(d.id)) { updateDoc(doc(db, "users", me), { evCount: increment(1), going: arrayUnion(d.id), evLast: d.id }).catch(() => { }); S.me.going = [...(S.me.going || []), d.id]; S.me.evCount = (S.me.evCount || 0) + 1; }
+  }
+  return [...map.values()].filter(e => e.start.toMillis() >= desde).sort((a, b) => a.start.toMillis() - b.start.toMillis());
 }
 
 // ---------- editar publicação: texto, tipo e fotos (tirar ou acrescentar, até 4) ----------
@@ -210,7 +221,7 @@ function editPost(p, done) {
     <label>Texto<textarea name="t" rows="5" maxlength="3000" data-mention>${esc(plainText(p.text || ""))}</textarea></label>
     <label>Tipo<select name="k"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}" ${k === p.kind ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
     <label>Evento (álbum)<select name="ev"><option value="">Nenhum evento</option>${p.event ? `<option value="${esc(p.event)}" selected>📷 ${esc(p.eventName || "Evento marcado")}</option>` : ""}</select>
-      <small class="meta">Aparecem os eventos em que você confirmou presença (de 60 dias atrás até amanhã).</small></label>
+      <small class="meta">Aparecem os eventos em que você confirmou presença ou que organizou (dos últimos 60 dias em diante).</small></label>
     ${old.length ? `<p class="meta" style="margin:0 0 4px">Fotos: toque em <b>Tirar</b> nas que quiser remover.</p><div class="epics">${old.map(m => `<label class="epic">${img(m, "", "")}<span><input type="checkbox" name="rm" value="${esc(m)}"> Tirar</span></label>`).join("")}</div>` : ""}
     <label>Acrescentar fotos (o total fica em até 4)<input type="file" name="f" accept="image/*" multiple></label>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div></form>`, (b, close) => {
