@@ -193,17 +193,33 @@ document.addEventListener("click", e => {
   document.body.append(lb);
 });
 
+// eventos que a pessoa confirmou e que começam até amanhã ou foram nos últimos 60 dias (para "Marcar evento")
+async function myRecentEvents() {
+  const ids = (S.me.going || []).slice(-10);
+  if (!ids.length) return [];
+  const ds = await Promise.all(ids.map(i => getDoc(doc(db, "events", i)).catch(() => null)));
+  const now = Date.now();
+  return ds.filter(d => d?.exists()).map(d => ({ id: d.id, ...d.data() }))
+    .filter(e => e.start.toMillis() <= now + 864e5 && e.start.toMillis() >= now - 60 * 864e5).sort((a, b) => b.start.toMillis() - a.start.toMillis());
+}
+
 // ---------- editar publicação: texto, tipo e fotos (tirar ou acrescentar, até 4) ----------
 function editPost(p, done) {
   const old = p.media || [];
   modal("Editar publicação", `<form>
     <label>Texto<textarea name="t" rows="5" maxlength="3000" data-mention>${esc(plainText(p.text || ""))}</textarea></label>
     <label>Tipo<select name="k"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}" ${k === p.kind ? "selected" : ""}>${i} ${l}</option>`).join("")}</select></label>
+    <label>Evento (álbum)<select name="ev"><option value="">Nenhum evento</option>${p.event ? `<option value="${esc(p.event)}" selected>📷 ${esc(p.eventName || "Evento marcado")}</option>` : ""}</select>
+      <small class="meta">Aparecem os eventos em que você confirmou presença (de 60 dias atrás até amanhã).</small></label>
     ${old.length ? `<p class="meta" style="margin:0 0 4px">Fotos: toque em <b>Tirar</b> nas que quiser remover.</p><div class="epics">${old.map(m => `<label class="epic">${img(m, "", "")}<span><input type="checkbox" name="rm" value="${esc(m)}"> Tirar</span></label>`).join("")}</div>` : ""}
     <label>Acrescentar fotos (o total fica em até 4)<input type="file" name="f" accept="image/*" multiple></label>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">Salvar</button></div></form>`, (b, close) => {
     const f = b.querySelector("form");
     seedMentions(f.t, p.text || "");
+    myRecentEvents().then(l => {
+      const extra = l.filter(e => e.id !== p.event).map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
+      f.ev.insertAdjacentHTML("beforeend", extra);
+    }).catch(() => { });
     f.onsubmit = async e => {
       e.preventDefault(); const btn = f.querySelector(".pri");
       const rm = new Set([...f.querySelectorAll('[name="rm"]:checked')].map(x => x.value));
@@ -217,12 +233,14 @@ function editPost(p, done) {
         for (const x of add) media.push(await saveMedia(x, S.user.uid));
         const before = new Set([...String(p.text || "").matchAll(/\]\(([A-Za-z0-9]{6,64})\)/g)].map(x => x[1]));
         const { text, ids } = encodeMentions(f.t, raw);
-        const np = { text, tags: tagsOf(text), media, kind: KINDS_POST[f.k.value] ? f.k.value : deleteField(), edited: serverTimestamp() };
+        const evName = f.ev.value ? f.ev.selectedOptions[0].textContent.replace(/^📷\s*/, "") : "";
+        const np = { text, tags: tagsOf(text), media, kind: KINDS_POST[f.k.value] ? f.k.value : deleteField(), edited: serverTimestamp(),
+          event: f.ev.value || deleteField(), eventName: f.ev.value ? evName.slice(0, 120) : deleteField() };
         await updateDoc(doc(db, "posts", p.id), np);
         dropMedia([...rm]);
         ids.filter(u => !before.has(u) && u !== S.user.uid).forEach(u => notify(u, "mention_post", p.id, ""));
         close(); toast("Publicação atualizada!");
-        done({ text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true });
+        done({ text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true, event: f.ev.value || undefined, eventName: f.ev.value ? evName : undefined });
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Salvar"; }
     };
   });
@@ -347,17 +365,12 @@ export async function renderFeed(el, _, alive) {
   $("#kf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; kf = b.dataset.k; $$on("#kf", el, b); fcount(); show(); };
   $("#tf", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $$on("#tf", el, b); fcount(); show(); };
   const comp = $("#comp", el);
-  // "Marcar evento": jogos em que a pessoa confirmou presença (últimos 60 dias ou hoje) → vai para o álbum do evento
-  (async () => {
-    const ids = (S.me.going || []).slice(-10);
-    if (!ids.length) return;
-    const ds = await Promise.all(ids.map(i => getDoc(doc(db, "events", i)).catch(() => null)));
-    const now = Date.now(), ok = ds.filter(d => d?.exists()).map(d => ({ id: d.id, ...d.data() }))
-      .filter(e => e.start.toMillis() <= now + 864e5 && e.start.toMillis() >= now - 60 * 864e5).sort((a, b) => b.start.toMillis() - a.start.toMillis());
+  // "Marcar evento": jogos em que a pessoa confirmou presença → vai para o álbum do evento
+  myRecentEvents().then(ok => {
     if (!ok.length || !alive()) return;
     comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
     comp.ev.hidden = false;
-  })().catch(() => { });
+  }).catch(() => { });
   comp.f.onchange = () => { $("#nf", el).textContent = comp.f.files.length ? `${Math.min(4, comp.f.files.length)} foto(s)` : ""; };
   comp.onsubmit = async e => {
     e.preventDefault();
