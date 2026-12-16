@@ -43,7 +43,7 @@ export async function renderSearch(el, _, alive) {
       else if (tf !== "todos") list = list.filter(u => u.type === tf);
       if (tf === "equipe" && rec) list = list.filter(u => u.recruiting);
       if (loc) list = list.filter(u => loc[0] === "r" ? u.region === loc.slice(2) : u.uf === loc.slice(2));
-      box.innerHTML = list.length ? list.map(u => `<div>${userLink(u)}${u.id === S.user.uid ? '<small class="chip o" style="margin:4px 0 0 52px">você</small>' : ""}${u.city ? `<small class="meta" style="display:block;margin:4px 0 0 52px">${esc(u.city)}</small>` : ""}</div>`).join("")
+      box.innerHTML = list.length ? list.map(u => `<div class="sres">${userLink(u)}<div class="sinfo">${u.handle ? `<small>@${esc(u.handle)}</small>` : ""}${u.city ? `<small>📍 ${esc(u.city)}</small>` : ""}${u.id === S.user.uid ? '<small class="chip o">você</small>' : ""}</div></div>`).join("")
         : `<div class="empty"><h3>Ninguém encontrado</h3><p>${q ? "Confira o nome ou digite só o começo dele." : "Ainda não há perfis desse tipo."}</p></div>`;
     } catch (e) { if (alive() && my === seq) box.innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; }
   }

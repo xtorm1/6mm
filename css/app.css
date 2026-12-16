@@ -469,3 +469,8 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .ficha .phead h2{overflow-wrap:break-word}
 .ficha .pshare{top:-94px;right:10px;background:rgba(0,0,0,.55);color:#f1ecdc;border-color:rgba(241,236,220,.6)}
 @media(max-width:420px){.ficha .phead h2{font-size:26px}.ficha .avbig{width:84px;height:84px}}
+/* Buscar: cidade e @ dentro do cartão; filtros quebram linha em vez de cortar */
+.people .sres{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--ink);text-shadow:none;--mute:light-dark(#5c604d,#a4a792)}
+.people .sres .ulink{background:none;border:0;padding:0}
+.sinfo{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 0 52px;font-size:13px;color:var(--mute)}
+#st{flex-wrap:wrap;overflow:visible}
