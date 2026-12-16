@@ -168,6 +168,10 @@ export async function renderProfile(el, id, alive) {
     <div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
+  // arte do convite: gerada em segundo plano para o toque em "Convidar amigos" já sair com a imagem
+  let inviteFile = null;
+  if (mine && navigator.canShare) setTimeout(() => import("../story.js").then(m => m.makeStory("convite", { user: { id, ...u } }))
+    .then(bl => { if (bl) inviteFile = new File([bl], "convite-6mm.jpg", { type: "image/jpeg" }); }).catch(() => { }), 1200);
   if (canSee) {
     if ($("#assid", el)) import("../presenca.js").then(m => m.assiduidade(id, mine)).then(h => { const b = $("#assid", el); if (b) b.innerHTML = h; }).catch(() => { const b = $("#assid", el); if (b) b.innerHTML = '<p class="meta">Não foi possível carregar.</p>'; });
     if ($("#gear", el)) import("./gear.js").then(m => m.mountLoadout($("#gear", el), id, mine)).catch(() => { });
@@ -233,7 +237,14 @@ export async function renderProfile(el, id, alive) {
       }
       else if (a === "invite") {
         const url = `${location.origin}${location.pathname}?c=${me}`;
-        const text = "Vem pro 6mm, a rede social do Airsoft! Equipes, jogos, medalhas e o Market num só lugar:";
+        const text = "Vem pro 6mm, a rede social do Airsoft! Equipes, jogos, ranking, medalhas e o Market num só lugar:";
+        // com a arte do convite (já preparada quando o perfil abriu); sem ela, só o link
+        const file = inviteFile;
+        if (file && navigator.canShare?.({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: "6mm", text: `${text}\n${url}` }); return; }
+          catch (err) { if (err?.name === "AbortError") return; }
+        }
+        if (navigator.canShare && !file) { import("../story.js").then(m => m.shareStory("convite", { user: { id: me, ...u }, text: `${text}\n${url}` })); return; }
         if (navigator.share) { try { await navigator.share({ title: "6mm", text, url }); } catch { } }
         else open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
         return;

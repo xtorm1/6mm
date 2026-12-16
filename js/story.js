@@ -93,6 +93,28 @@ export async function makeStory(kind, d) {
     for (const l of d.lines) y = wrap(g, l, inner, y + 10, iw, 52, 2);
     if (d.count) { g.fillStyle = C.acc; g.font = FONT(700, 42); g.fillText(`${d.count} confirmado${d.count === 1 ? "" : "s"}`, inner, y + 40); y += 60; }
     if (d.user && y + 200 < H - 340) { g.fillStyle = C.mute; g.font = FONT(500, 32); g.fillText(d.ownerLabel || "Organização", inner, y + 50); await avatarRow(g, d.user, inner, y + 70); y += 190; }
+  } else if (kind === "convite") {
+    // convite personalizado: quem convida + o que tem no 6mm
+    const u = d.user || {}, a = await load(await mediaSrc(u.photo)), cx = W / 2, cy = y + 125;
+    g.save(); g.beginPath(); g.arc(cx, cy, 110, 0, 7); g.clip();
+    if (a) { const k = Math.max(220 / a.width, 220 / a.height); g.drawImage(a, cx - a.width * k / 2, cy - a.height * k / 2, a.width * k, a.height * k); }
+    else { g.fillStyle = C.ol; g.fillRect(cx - 110, cy - 110, 220, 220); g.fillStyle = C.cream; g.font = FONT(800, 110, true); g.textAlign = "center"; g.fillText(String(u.name || "6").trim()[0].toUpperCase(), cx, cy + 40); g.textAlign = "left"; }
+    g.restore(); g.lineWidth = 10; g.strokeStyle = C.acc; g.beginPath(); g.arc(cx, cy, 115, 0, 7); g.stroke();
+    y = cy + 190; g.textAlign = "center";
+    g.fillStyle = C.ink; g.font = FONT(800, 72, true); g.fillText(clip(g, String(u.callsign || u.name || "").toUpperCase(), iw), cx, y);
+    g.fillStyle = C.acc; g.font = FONT(800, 56, true); g.fillText("TE CONVIDA PARA O 6MM!", cx, y + 74);
+    g.fillStyle = C.mute; g.font = FONT(600, 36); g.fillText("A rede social de quem joga Airsoft", cx, y + 130);
+    g.textAlign = "left"; y += 190;
+    const feats = [["Eventos e operações", "confirme presença e veja o briefing"], ["Ranking de assiduidade", "patentes e medalhas para quem joga mais"], ["Sua equipe no app", "membros, Team Leader e brasões"], ["Campos de jogo", "fotos, regras e próximos jogos"], ["Market", "lojas, armeiros e usados"]];
+    for (const [t, sub] of feats) {
+      g.fillStyle = C.acc; rr(g, inner + 10, y - 30, 22, 22, 5); g.fill();
+      g.fillStyle = C.ink; g.font = FONT(700, 42); g.fillText(t, inner + 56, y - 6);
+      g.fillStyle = C.mute; g.font = FONT(500, 31); g.fillText(sub, inner + 56, y + 36);
+      y += 96;
+    }
+    g.fillStyle = C.acc; rr(g, inner, y, iw, 96, 48); g.fill();
+    g.fillStyle = "#fff"; g.font = FONT(800, 46, true); g.textAlign = "center"; g.fillText("ENTRE GRÁTIS PELO LINK", cx, y + 64); g.textAlign = "left";
+    y += 110;
   } else if (kind === "stats") {
     // números do app (painel do Administrador)
     g.fillStyle = C.acc; g.font = FONT(800, 52, true); g.fillText("O 6MM EM NÚMEROS", inner, y + 46);
