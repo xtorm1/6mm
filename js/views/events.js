@@ -1,4 +1,4 @@
-// Eventos: criados só por Equipes e Associações, confirmação de presença e medalhas de destaque
+// Eventos: criados por Equipes, Associações e operadores membros (com chancela da equipe), confirmação de presença e medalhas de destaque
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp,
   writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
@@ -11,6 +11,7 @@ import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
 const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 import { mountPosts } from "./feed.js";
 import { DIVS, divOf, isOp, chamadaBtn, openChamada, rankingAssiduidade } from "../presenca.js";
+import { myRoles, canCreate, canManage, teamPicker, teamNote, createAsMember, proposeNewDate, proposalsPanel } from "../eventteam.js";
 
 // Briefing: mapa tático, cronograma, regras e FPS por classe
 // limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
@@ -54,7 +55,7 @@ async function openRanking() {
       const evs = s.docs.map(d => ({ id: d.id, ...d.data() }));
       const counts = await Promise.all(evs.map(e => getCountFromServer(collection(db, "events", e.id, "rsvps")).then(c => c.data().count).catch(() => 0)));
       const by = {};
-      evs.forEach((e, i) => { const r = by[e.author] ||= { id: e.author, ev: 0, pr: 0 }; r.ev++; r.pr += counts[i]; });
+      evs.forEach((e, i) => { const k = e.team || e.author, r = by[k] ||= { id: k, ev: 0, pr: 0 }; r.ev++; r.pr += counts[i]; });
       const us = await getUsers(Object.keys(by));
       rows = Object.values(by).map(r => ({ ...r, u: us[r.id], pts: r.ev * 10 + r.pr })).filter(r => r.u).sort((a, b) => b.pts - a.pts);
     } catch (e) { b.querySelector("#rk").innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; return; }
@@ -70,8 +71,8 @@ async function openRanking() {
 
 // operador comum vê o botão apagado e entende quem pode criar eventos
 function lockedEvent() {
-  modal("🔒 Criar evento", `<p>Criar eventos é prerrogativa de <b>Equipes</b> e <b>Associações</b>.</p>
-    <p class="meta">Quer marcar um jogo? Fale com o Team Leader da sua equipe ou com a associação da sua região. Assim que o evento for publicado, você confirma presença por aqui.</p>
+  modal("🔒 Criar evento", `<p>Criar eventos é para <b>Equipes</b>, <b>Associações</b> e <b>operadores membros de uma equipe</b>. O membro organiza o jogo em nome da equipe, depois da aprovação da Equipe ou de um Team Leader.</p>
+    <p class="meta">Legionários não criam eventos. Quer marcar um jogo? Entre para uma equipe pelo seu Perfil ou fale com a associação da sua região.</p>
     <div class="row"><button class="pri" data-close>Entendi</button></div>`);
 }
 
@@ -79,14 +80,16 @@ function lockedEvent() {
 export const renderEvent = (el, id, alive) => renderEvents(el, null, alive, id);
 
 export async function renderEvents(el, _, alive, one = null) {
-  let mode = "prox", evs = [], users = {}, rsvps = {};
+  let mode = "prox", evs = [], users = {}, rsvps = {}, loaded = false;
   const org = isType("equipe", "associacao") || S.admin;
-  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button><a class="ghost" href="#campos" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-grid;place-items:center;text-decoration:none">🏞️ Campos</a>${org ? '<button class="pri" id="ne">+ Evento</button>' : '<button class="pri locked" id="ne" aria-disabled="true" title="Exclusivo para Equipes e Associações">🔒 + Evento</button>'}</div></div>
+  let roles = { member: new Set(), tl: new Set(), teams: {} };
+  el.innerHTML = one ? `<p style="margin:0 0 10px"><a href="#eventos">← Todos os eventos</a></p><div id="elist"><p class="meta">Carregando…</p></div>` : `<div class="sec"><div><h2>Eventos</h2><p>Jogos e operações criados por Equipes e Associações. Os mais próximos aparecem primeiro.</p></div><div class="row" style="margin:0"><button class="ghost" id="cal" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário de eventos</button><button class="ghost" id="rkb" style="background:var(--card);color:var(--ink);text-shadow:none">🏆 Ranking</button><a class="ghost" href="#campos" style="background:var(--card);color:var(--ink);text-shadow:none;display:inline-grid;place-items:center;text-decoration:none">🏞️ Campos</a>${org ? '<button class="pri" id="ne">+ Evento</button>' : '<button class="pri locked" id="ne" aria-disabled="true" title="Para Equipes, Associações e membros de equipe">🔒 + Evento</button>'}</div></div>
+    <div id="props"></div>
     <div class="chips" id="em"><button data-m="prox" class="on">Próximos</button><button data-m="past">Encerrados</button></div>
     <div id="elist"><p class="meta">Carregando…</p></div>`;
   let unsub = null;
   const card = ev => {
-    const rs = rsvps[ev.id] || [], going = rs.includes(S.user.uid), mine = ev.author === S.user.uid;
+    const rs = rsvps[ev.id] || [], going = rs.includes(S.user.uid), mine = canManage(ev, roles);
     const covers = (ev.covers || []).filter(Boolean);
     const past = endMs(ev) < Date.now();
     return `<article class="card ev">
@@ -95,7 +98,7 @@ export async function renderEvents(el, _, alive, one = null) {
       <h3>${esc(ev.name)}</h3>
       <span class="chip div-${divOf(ev)}">${DIVS[divOf(ev)]}</span>
       ${ev.field ? `<a class="chip evtag" href="#campo/${esc(ev.field)}">🏞️ ${esc(ev.fieldName || "Campo")}</a>` : ""}
-      ${userLink(users[ev.author])}
+      ${ev.team ? `<div class="evorg">${userLink(users[ev.author])}<span class="meta">organiza em nome de</span>${userLink(users[ev.team])}</div>` : userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
       ${ev.desc ? `<p class="txt">${linkify(ev.desc)}</p>` : ""}
       ${ytEmbed(ev.video)}
@@ -106,11 +109,11 @@ export async function renderEvents(el, _, alive, one = null) {
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
-        ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
-        ${chamadaBtn(ev)}
-        ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
-        ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
-        ${mine || S.admin ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
+        ${mine ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
+        ${chamadaBtn(ev, mine)}
+        ${mine ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
+        ${mine ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
+        ${mine ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
       </div></article>`;
   };
   const draw = () => {
@@ -121,7 +124,7 @@ export async function renderEvents(el, _, alive, one = null) {
       return;
     }
     $("#elist", el).innerHTML = evs.length ? `<div class="grid">${evs.map(card).join("")}</div>`
-      : `<div class="empty"><h3>${mode === "prox" ? "Nenhum evento marcado" : "Nenhum evento encerrado"}</h3><p>${org ? "Crie o primeiro evento da sua região e coloque sua equipe no ranking!" : "Equipes e Associações publicam os eventos aqui. Avise a sua equipe: compartilhe o 6mm pelo seu Perfil (📣 Convidar amigos)."}</p>${org && mode === "prox" ? '<button class="pri" data-newev="1">+ Criar evento</button>' : ""}</div>`;
+      : `<div class="empty"><h3>${mode === "prox" ? "Nenhum evento marcado" : "Nenhum evento encerrado"}</h3><p>${org ? "Crie o primeiro evento da sua região e coloque sua equipe no ranking!" : "Equipes, Associações e membros de equipe publicam os eventos aqui. Avise a sua equipe: compartilhe o 6mm pelo seu Perfil (📣 Convidar amigos)."}</p>${org && mode === "prox" ? '<button class="pri" data-newev="1">+ Criar evento</button>' : ""}</div>`;
   };
   let albumList = null;
   async function loadAlbum() {
@@ -137,12 +140,12 @@ export async function renderEvents(el, _, alive, one = null) {
       const s = await getDocs(collection(db, "events", ev.id, "rsvps")).catch(() => null);
       rsvps[ev.id] = s ? s.docs.map(d => d.id) : [];
     }));
-    Object.assign(users, await getUsers([...evs.map(e => e.author), ...Object.values(rsvps).flat()]));
+    Object.assign(users, await getUsers([...evs.map(e => e.author), ...evs.map(e => e.team).filter(Boolean), ...Object.values(rsvps).flat()]));
   }
   const listen = () => {
     unsub?.();
     if (one) {
-      unsub = track(onSnapshot(doc(db, "events", one), async d => { evs = d.exists() ? [{ id: d.id, ...d.data() }] : []; await loadRsvps(); if (alive()) draw(); },
+      unsub = track(onSnapshot(doc(db, "events", one), async d => { evs = d.exists() ? [{ id: d.id, ...d.data() }] : []; await loadRsvps(); loaded = true; if (alive()) draw(); },
         err => { if (alive()) $("#elist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
       return;
     }
@@ -152,12 +155,20 @@ export async function renderEvents(el, _, alive, one = null) {
     unsub = track(onSnapshot(q, async s => {
       evs = s.docs.map(d => ({ id: d.id, ...d.data() }))
         .filter(e => mode === "prox" ? endMs(e) >= Date.now() : endMs(e) < Date.now());
-      await loadRsvps(); if (alive()) draw();
+      await loadRsvps(); loaded = true; if (alive()) draw();
     }, err => { if (alive()) $("#elist", el).innerHTML = `<p class="meta">${esc(errMsg(err))}</p>`; }));
   };
   listen();
   if (!one) $("#em", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; el.querySelectorAll("#em button").forEach(x => x.classList.toggle("on", x === b)); listen(); };
-  $("#ne", el)?.addEventListener("click", () => org ? eventForm() : lockedEvent());
+  $("#ne", el)?.addEventListener("click", () => org || canCreate(roles) ? eventForm(null, [], false, roles) : lockedEvent());
+  // operador membro/TL: libera o "+ Evento" e mostra as propostas aguardando chancela
+  myRoles().then(r => {
+    roles = r; if (!alive()) return;
+    const nb = $("#ne", el);
+    if (nb && !org && canCreate(r)) { nb.classList.remove("locked"); nb.removeAttribute("aria-disabled"); nb.textContent = "+ Evento"; nb.title = ""; }
+    if (loaded) draw();
+    if (!one) proposalsPanel($("#props", el), r, briefHtml).catch(() => { });
+  });
   $("#cal", el)?.addEventListener("click", openCalendar);
   $("#rkb", el)?.addEventListener("click", () => openRanking().catch(e => toast(errMsg(e))));
   try { if (!one && sessionStorage.getItem("6mm:openrank")) { sessionStorage.removeItem("6mm:openrank"); openRanking().catch(() => { }); } } catch { }
@@ -182,9 +193,9 @@ export async function renderEvents(el, _, alive, one = null) {
         await loadRsvps(); draw();
       }
       if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; const gone = evs.find(x => x.id === b.dataset.del); await deleteDoc(doc(db, "events", b.dataset.del)); dropMedia(gone?.covers); toast("Evento apagado."); }
-      if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (x && (x.author === me || S.admin)) eventForm(x, [], true); }
-      if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
-      if (b.dataset.newev) eventForm();
+      if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (canManage(x, roles)) eventForm(x, [], true, roles); }
+      if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (canManage(ev, roles)) eventForm(ev, rsvps[ev.id] || [], false, roles); }
+      if (b.dataset.newev) eventForm(null, [], false, roles);
       if (b.dataset.chamada) { const x = evs.find(y => y.id === b.dataset.chamada); if (x) openChamada(x, rsvps[x.id] || []); }
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
       if (b.dataset.story) {
@@ -211,7 +222,9 @@ const hIn = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
 
 // Formulário único: cria evento novo ou edita um existente (só o autor ou o admin)
 // cl = duplicar: abre com tudo preenchido (menos as datas) e salva como um evento novo
-function eventForm(ev = null, going = [], cl = false) {
+function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(), tl: new Set(), teams: {} }) {
+  // operador (não Equipe/Associação) cria em nome de uma equipe da qual é membro ou TL
+  const asMember = !isType("equipe", "associacao") && Object.keys(roles.teams).length > 0;
   const ed = !!ev, upd = ed && !cl, st = upd ? toDate(ev.start) : null, en = upd ? toDate(ev.end) : null;
   const old = ed ? (ev.covers || []).filter(Boolean) : [];
   const v = k => esc(ed ? ev[k] || "" : "");
@@ -221,6 +234,8 @@ function eventForm(ev = null, going = [], cl = false) {
       <div id="owncur" class="meta" style="margin:0 0 6px"></div>
       <input id="ownq" autocomplete="off" placeholder="Transferir para: nome da equipe ou @nome">
       <div id="ownres" class="ownres"></div></fieldset>` : ""}
+    ${asMember && !upd ? teamPicker(roles, ev?.team || "") : ""}
+    ${upd && ev.team && !roles.tl.has(ev.team) && ev.team !== S.user.uid && !S.admin ? `<p class="recbox" style="margin:0 0 12px"><b>Evento em nome da ${esc(roles.teams[ev.team]?.name || "equipe")}</b><span>Você pode editar tudo. Se mudar a <b>data ou o horário</b>, a mudança vai para a aprovação da Equipe ou de um Team Leader.</span></p>` : ""}
     <label>Nome do evento<input name="n" required maxlength="120" value="${v("name")}"></label>
     <fieldset><legend>Tipo de jogo (vale para o ranking de assiduidade)</legend><div class="seg tipoev">
       <label><input type="radio" name="tipo" value="operacao" ${ed && isOp(ev) ? "checked" : ""} required><span>⚔️ Operação<small>mínimo de 3 horas de jogo</small></span></label>
@@ -251,6 +266,7 @@ function eventForm(ev = null, going = [], cl = false) {
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${cl ? "Criar cópia" : ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), w = b.querySelector("#cityw");
+    if (fm.team) { teamNote(fm, roles); fm.team.addEventListener("change", () => teamNote(fm, roles)); }
     // admin: escolher a Equipe/Associação dona do evento (criar em nome dela ou transferir)
     let newOwner = null;
     if (S.admin) {
@@ -340,12 +356,22 @@ function eventForm(ev = null, going = [], cl = false) {
         const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps, mags };
         data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length || Object.keys(mags).length ? br : null;
         if (upd && oldMap && oldMap !== map) dropMedia([oldMap]);
+        // organizador que não é TL: a data fica como está e a nova vai para aprovação da equipe
+        let novaData = null;
+        if (upd && ev.team && ev.author === S.user.uid && !roles.tl.has(ev.team) && !S.admin
+          && (data.start.toMillis() !== ev.start.toMillis() || (data.end?.toMillis() || 0) !== (toDate(ev.end)?.getTime() || 0))) {
+          novaData = [data.start, data.end]; data.start = ev.start; data.end = ev.end || null;
+        }
         if (upd) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
+          if (novaData) await proposeNewDate(ev, novaData[0], novaData[1]);
           dropMedia(old.filter(c => !data.covers.includes(c))); // capas trocadas
           if (f.warn?.checked) going.forEach(u => notify(u, "evedit", ev.id, data.name));
           if (owner !== ev.author) notify(owner, "evtransfer", ev.id, data.name);
-          close(); toast("Evento atualizado!");
+          close(); toast(novaData ? "Alterações salvas. A nova data foi enviada para aprovação da equipe." : "Evento atualizado!");
+        } else if (f.team?.value && !newOwner) {
+          const msg = await createAsMember(f.team.value, data, roles);
+          close(); toast(msg);
         } else {
           const ref = await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
           if (owner !== S.user.uid) notify(owner, "evtransfer", ref.id, data.name);

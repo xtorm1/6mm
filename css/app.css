@@ -547,3 +547,9 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .lb .lbhint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);color:#f1ecdc;font-size:13px;background:rgba(0,0,0,.5);padding:5px 12px;border-radius:99px;white-space:nowrap;transition:opacity .5s}
 .lb .lbhint.off{opacity:0}
 .bmap img,.gpic img,.ficha .cover img,.ficha .avbig img{cursor:zoom-in}
+
+/* eventos de membros: organizador + equipe coautora, propostas aguardando chancela */
+.evorg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.props .prop{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
+.props .prop:first-of-type{border-top:0;padding-top:0}
+.props .prop .ulink,.props .prop a{display:inline}

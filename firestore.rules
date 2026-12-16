@@ -115,7 +115,7 @@ service cloud.firestore {
         || (k == 'filiacao' && ((a == 'equipe' && b == 'associacao') || (a == 'associacao' && b == 'equipe')))
         || (k == 'armeiro' && a == 'armeiro' && b == 'equipe');
     }
-    function isTL(team) { return get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
+    function isTL(team) { return exists(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)) && get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
     match /chancelas/{id} {
       allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && ((request.resource.data.from == uid() && request.resource.data.status == 'pending'
@@ -192,7 +192,7 @@ service cloud.firestore {
         // ranking vale para jogos a partir de 01/01/2027 (meia-noite de Brasília)
         && ev.start.toMillis() >= 1798772400000;
     }
-    function isOrganizer(e) { return evDoc(e).author == uid(); }
+    function isOrganizer(e) { return evDoc(e).author == uid() || (evDoc(e).get('team', null) != null && isTeamMgr(evDoc(e).team)); }
     match /presencas/{id} {
       allow read: if true;
       allow create: if active() && presBase(id) && (
@@ -214,14 +214,49 @@ service cloud.firestore {
         || (resource.data.uid == uid() && resource.data.via == 'post' && resource.data.ok == true));
     }
 
+    // ---------- eventos de membros: proposta → chancela da Equipe ou do TL ----------
+    function isTeamMgr(t) { return t is string && t != '' && (t == uid() || isTL(t)); }
+    function isMember(t) { return exists(/databases/$(database)/documents/chancelas/$('membro_' + uid() + '_' + t)) && get(/databases/$(database)/documents/chancelas/$('membro_' + uid() + '_' + t)).data.status == 'accepted'; }
+    function propDoc(id) { return get(/databases/$(database)/documents/propostas/$(id)).data; }
+    // aprovação: a proposta existe, é desta equipe, do mesmo autor e ainda não expirou
+    function propOk(id, d) {
+      let p = propDoc(id);
+      return p.kind == 'novo' && p.team == d.team && p.author == d.author && request.time < p.expira;
+    }
+    match /propostas/{id} {
+      allow read: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || isAdmin());
+      allow create: if active() && verified() && request.resource.data.author == uid() && myType() == 'operador' && isNow(request.resource.data.ts)
+        && request.resource.data.expira is timestamp && request.resource.data.expira.toMillis() <= request.time.toMillis() + 864000000 + 60000
+        && get(/databases/$(database)/documents/users/$(request.resource.data.team)).data.type in ['equipe', 'associacao'] && (
+          // novo evento: membro chancelado da equipe (legionário não propõe)
+          (request.resource.data.kind == 'novo' && isMember(request.resource.data.team) && str(request.resource.data.data.name, 2, 120)
+            && request.resource.data.data.start is timestamp && request.resource.data.expira <= request.resource.data.data.start)
+          // nova data para um evento que ele organiza em nome da equipe
+          || (request.resource.data.kind == 'data' && evDoc(request.resource.data.ev).author == uid()
+            && evDoc(request.resource.data.ev).team == request.resource.data.team && request.resource.data.start is timestamp));
+      allow delete: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || isAdmin());
+    }
+
     match /events/{id} {
       // quem ainda não entrou vê só os próximos jogos na tela de entrada (no máximo 6 por consulta)
       allow get: if true;
       allow list: if true;
-      allow create: if active() && verified() && request.resource.data.author == uid() && myType() in ['equipe', 'associacao']
-        && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp && request.resource.data.covers.size() <= 2 && tipoOk();
-      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid() && tipoOk();
-      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+      // 1) a própria Equipe/Associação publica direto
+      // 2) Team Leader publica direto em nome da equipe (autor = TL, coautora = equipe)
+      // 3) Equipe ou TL aprova a proposta de um membro: o evento nasce com o mesmo id da proposta
+      allow create: if active() && verified() && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp
+        && request.resource.data.covers.size() <= 2 && tipoOk() && (
+          (request.resource.data.author == uid() && myType() in ['equipe', 'associacao'] && request.resource.data.get('team', null) == null)
+          || (request.resource.data.author == uid() && myType() == 'operador' && isTL(request.resource.data.team))
+          || (isTeamMgr(request.resource.data.get('team', '')) && propOk(id, request.resource.data)));
+      // organizador edita tudo, menos a data quando o evento é de uma equipe e ele não é TL (aí vira proposta);
+      // a Equipe coautora e os TLs dela editam tudo sem pedir permissão
+      allow update: if active() && tipoOk() && request.resource.data.author == resource.data.author
+        && request.resource.data.get('team', null) == resource.data.get('team', null) && (
+          (resource.data.author == uid() && (resource.data.get('team', null) == null || isTeamMgr(resource.data.team)
+            || (request.resource.data.start == resource.data.start && request.resource.data.get('end', null) == resource.data.get('end', null))))
+          || (resource.data.get('team', null) != null && isTeamMgr(resource.data.team)));
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin() || (resource.data.get('team', null) != null && isTeamMgr(resource.data.team)));
       match /rsvps/{u} {
         allow read: if true; // modo visitante: aberto para leitura
         // confirmar só até o fim do jogo (presença depois disso é pela chamada ou por publicação)
@@ -278,7 +313,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.by == uid() && (
         (request.resource.data.kind == 'evento'
           // o criador do evento premia qualquer Operador, mesmo sem confirmação de presença
-          && get(/databases/$(database)/documents/events/$(request.resource.data.event)).data.author == uid()
+          && isOrganizer(request.resource.data.event)
           && get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.type == 'operador')
         // brasão: qualquer Equipe pode condecorar qualquer Operador, inclusive de outras equipes
         || (request.resource.data.kind == 'brasao' && myType() == 'equipe'
@@ -322,7 +357,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

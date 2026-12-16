@@ -74,8 +74,8 @@ export async function autoCredit() {
 }
 
 // ---------- organizador: chamada (marca quem faltou) ----------
-export function chamadaBtn(ev) {
-  const mine = ev.author === S.user?.uid;
+export function chamadaBtn(ev, can = false) {
+  const mine = can || ev.author === S.user?.uid;
   if (!(mine || S.admin) || !inWindow(ev) || !conta(ev)) return "";
   return `<button class="ghost" data-chamada="${esc(ev.id)}" title="Marcar quem faltou (até ${fmtDia(prazoFim(ev))})">📋 Chamada</button>`;
 }
