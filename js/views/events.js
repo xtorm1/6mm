@@ -15,11 +15,12 @@ import { mountPosts } from "./feed.js";
 // limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
 const FPS_CLS = [["assault", "Assault/Pistola"], ["dmr", "DMR"], ["sass", "SASS"], ["sniper", "Sniper"], ["suport", "Suport/LMG/Minigun"]];
 function briefHtml(b = {}) {
-  const fps = FPS_CLS.filter(([k]) => b.fps?.[k]);
+  const fps = FPS_CLS.filter(([k]) => b.fps?.[k]), mags = FPS_CLS.filter(([k]) => b.mags?.[k]);
   return `${b.map ? `<div class="bmap">${img(b.map, "", "Mapa tático")}</div>` : ""}
     ${b.schedule ? `<h4>Cronograma</h4><ul class="sched">${b.schedule.split("\n").filter(x => x.trim()).map(x => `<li>${linkify(x)}</li>`).join("")}</ul>` : ""}
     ${b.rules ? `<h4>Regras do jogo</h4><p class="txt">${linkify(b.rules)}</p>` : ""}
-    ${fps.length ? `<h4>Limite de FPS</h4><div class="fpsl">${fps.map(([k, l]) => `<span><b>${l}</b>${esc(b.fps[k])}</span>`).join("")}</div>` : ""}`;
+    ${fps.length ? `<h4>Limite de FPS</h4><div class="fpsl">${fps.map(([k, l]) => `<span><b>${l}</b>${esc(b.fps[k])}</span>`).join("")}</div>` : ""}
+    ${mags.length ? `<h4>Magazines</h4><div class="fpsl">${mags.map(([k, l]) => { const m = b.mags[k]; return `<span><b>${l}</b>${m.n != null ? `${m.n} magazine${m.n === 1 ? "" : "s"}` : ""}${m.n != null && m.bb != null ? " × " : ""}${m.bb != null ? `${m.bb} BBs` : ""}</span>`; }).join("")}</div>` : ""}`;
 }
 
 // "Quem vai": fotos empilhadas + "Fulano, Ciclano e +N vão"
@@ -215,6 +216,8 @@ function eventForm(ev = null, going = []) {
       <label>Cronograma (uma fase por linha)<textarea name="bs" rows="4" maxlength="1500" placeholder="07:00 Credenciamento e cronografagem&#10;08:00 Briefing geral&#10;08:30 Fase 1 — Tomada da vila&#10;12:00 Almoço">${esc(ed ? ev.briefing?.schedule || "" : "")}</textarea></label>
       <label>Regras do jogo<textarea name="br" rows="4" maxlength="2000" placeholder="Distância mínima de engajamento, regra de morte, uso de granadas…">${esc(ed ? ev.briefing?.rules || "" : "")}</textarea></label>
       <fieldset><legend>Limite de FPS por classe (opcional)</legend><div class="fpsg">${FPS_CLS.map(([k, l]) => `<label>${l}<input name="fps_${k}" maxlength="40" placeholder="Ex.: 400 FPS / 1,5 J" value="${esc(ed ? ev.briefing?.fps?.[k] || "" : "")}"></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Magazines por classe (opcional)</legend><p class="meta" style="margin:0 0 6px">Quantidade de magazines e de munições (BBs) por magazine.</p>
+        <div class="magg">${FPS_CLS.map(([k, l]) => `<div class="magrow"><b>${l}</b><label>Magazines<input name="mg_${k}" type="number" min="0" max="99" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.n ?? "" : "")}"></label><label>BBs por mag.<input name="mb_${k}" type="number" min="0" max="9999" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.bb ?? "" : "")}"></label></div>`).join("")}</div></fieldset>
     </details>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
@@ -300,8 +303,10 @@ function eventForm(ev = null, going = []) {
         let map = f.bmrm?.checked ? "" : oldMap;
         if (f.bm.files[0]) map = await saveMedia(f.bm.files[0], S.user.uid, 1600);
         const fps = {}; FPS_CLS.forEach(([k]) => { const x = f["fps_" + k].value.trim(); if (x) fps[k] = x; });
-        const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps };
-        data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length ? br : null;
+        const mags = {};
+        FPS_CLS.forEach(([k]) => { const n = f["mg_" + k].value, bb = f["mb_" + k].value; if (n || bb) mags[k] = { n: n ? Number(n) : null, bb: bb ? Number(bb) : null }; });
+        const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps, mags };
+        data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length || Object.keys(mags).length ? br : null;
         if (oldMap && oldMap !== map) dropMedia([oldMap]);
         if (ed) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
