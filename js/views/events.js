@@ -4,7 +4,7 @@ import {
   writeBatch, increment, arrayUnion, arrayRemove, getCountFromServer
 } from "../fb.js";
 import { S, track, isType } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES, linkify } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, avatar, fmtFull, fmtRange, endMs, toDate, ytEmbed, safeUrl, mapsUrl, forgetUser, TYPES, linkify, copyMedia } from "../ui.js";
 import { notify, report } from "../data.js";
 import { EVENT_MEDALS } from "../medals.js";
 import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
@@ -89,7 +89,7 @@ export async function renderEvents(el, _, alive, one = null) {
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
-        ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
+        ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button><button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
       </div></article>`;
@@ -162,6 +162,7 @@ export async function renderEvents(el, _, alive, one = null) {
         await loadRsvps(); draw();
       }
       if (b.dataset.del) { if (!await confirmBox("Apagar este evento?", "Apagar")) return; const gone = evs.find(x => x.id === b.dataset.del); await deleteDoc(doc(db, "events", b.dataset.del)); dropMedia(gone?.covers); toast("Evento apagado."); }
+      if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (x && (x.author === me || S.admin)) eventForm(x, [], true); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (ev && (ev.author === me || S.admin)) eventForm(ev, rsvps[ev.id] || []); }
       if (b.dataset.newev) eventForm();
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
@@ -188,11 +189,13 @@ const timeSel = (n, val, req) => {
 const hIn = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
 
 // Formulário único: cria evento novo ou edita um existente (só o autor ou o admin)
-function eventForm(ev = null, going = []) {
-  const ed = !!ev, st = ed ? toDate(ev.start) : null, en = ed ? toDate(ev.end) : null;
+// cl = duplicar: abre com tudo preenchido (menos as datas) e salva como um evento novo
+function eventForm(ev = null, going = [], cl = false) {
+  const ed = !!ev, upd = ed && !cl, st = upd ? toDate(ev.start) : null, en = upd ? toDate(ev.end) : null;
   const old = ed ? (ev.covers || []).filter(Boolean) : [];
   const v = k => esc(ed ? ev[k] || "" : "");
-  modal(ed ? "Editar evento" : "Novo evento", `<form>
+  modal(cl ? "Duplicar evento" : ed ? "Editar evento" : "Novo evento", `<form>
+    ${cl ? '<p class="recbox" style="margin:0 0 12px"><b>Cópia do evento</b><span>Está tudo igual ao original. Escolha a <b>nova data</b> e ajuste o que quiser antes de criar.</span></p>' : ""}
     ${S.admin ? `<fieldset class="ownf"><legend>Organizador (só admin)</legend>
       <div id="owncur" class="meta" style="margin:0 0 6px"></div>
       <input id="ownq" autocomplete="off" placeholder="Transferir para: nome da equipe ou @nome">
@@ -222,7 +225,7 @@ function eventForm(ev = null, going = []) {
         <div class="magg">${MAG_CLS.map(([k, l]) => `<div class="magrow"><b>${l}</b><label>Magazines<input name="mg_${k}" type="number" min="0" max="99" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.n ?? "" : "")}"></label><label>BBs por mag.<input name="mb_${k}" type="number" min="0" max="9999" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.bb ?? "" : "")}"></label></div>`).join("")}</div></fieldset>
     </details>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
-    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${cl ? "Criar cópia" : ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), w = b.querySelector("#cityw");
     // admin: escolher a Equipe/Associação dona do evento (criar em nome dela ou transferir)
     let newOwner = null;
@@ -288,10 +291,11 @@ function eventForm(ev = null, going = []) {
         end = new Date(`${f.dt2.value || f.dt.value}T${tv("hr2") || "23:59"}`);
         if (isNaN(end) || end <= start) return toast("O término precisa ser depois do início.");
       }
-      btn.disabled = true; btn.textContent = ed ? "Salvando…" : "Criando…";
+      btn.disabled = true; btn.textContent = upd ? "Salvando…" : "Criando…";
       try {
         const owner = newOwner?.id || (ed ? ev.author : S.user.uid);
-        const covers = [...old];
+        // na cópia, as imagens viram registros novos (apagar um evento não apaga as fotos do outro)
+        const covers = cl ? (await Promise.all(old.map(c => copyMedia(c, S.user.uid)))).filter(Boolean) : [...old];
         if (f.rm2?.checked) covers.splice(1);
         if (f.c1.files[0]) covers[0] = await saveMedia(f.c1.files[0], S.user.uid, 1280);
         if (f.c2.files[0]) covers[covers.length ? 1 : 0] = await saveMedia(f.c2.files[0], S.user.uid, 1280);
@@ -303,14 +307,15 @@ function eventForm(ev = null, going = []) {
         // briefing
         const oldMap = ed ? ev.briefing?.map || "" : "";
         let map = f.bmrm?.checked ? "" : oldMap;
+        if (cl && map && !f.bm.files[0]) map = await copyMedia(map, S.user.uid) || "";
         if (f.bm.files[0]) map = await saveMedia(f.bm.files[0], S.user.uid, 1600);
         const fps = {}; FPS_CLS.forEach(([k]) => { const x = f["fps_" + k].value.trim(); if (x) fps[k] = x; });
         const mags = {};
         MAG_CLS.forEach(([k]) => { const n = f["mg_" + k].value, bb = f["mb_" + k].value; if (n || bb) mags[k] = { n: n ? Number(n) : null, bb: bb ? Number(bb) : null }; });
         const br = { map, schedule: f.bs.value.trim(), rules: f.br.value.trim(), fps, mags };
         data.briefing = br.map || br.schedule || br.rules || Object.keys(fps).length || Object.keys(mags).length ? br : null;
-        if (oldMap && oldMap !== map) dropMedia([oldMap]);
-        if (ed) {
+        if (upd && oldMap && oldMap !== map) dropMedia([oldMap]);
+        if (upd) {
           await updateDoc(doc(db, "events", ev.id), { ...data, author: owner, edited: serverTimestamp() });
           dropMedia(old.filter(c => !data.covers.includes(c))); // capas trocadas
           if (f.warn?.checked) going.forEach(u => notify(u, "evedit", ev.id, data.name));
@@ -319,7 +324,7 @@ function eventForm(ev = null, going = []) {
         } else {
           const ref = await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
           if (owner !== S.user.uid) notify(owner, "evtransfer", ref.id, data.name);
-          close(); toast("Evento criado!");
+          close(); toast(cl ? "Cópia criada! Confira na lista de eventos." : "Evento criado!");
         }
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };

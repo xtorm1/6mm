@@ -138,6 +138,14 @@ export async function saveMedia(file, owner, max = 1080) {
   cache.set(ref.id, data); idbPut(ref.id, data);
   return ref.id;
 }
+// copia uma imagem já guardada para um registro novo (usado ao duplicar um evento)
+export async function copyMedia(id, owner) {
+  const data = await mediaSrc(id); if (!data) return null;
+  const ref = doc(collection(db, "media"));
+  await setDoc(ref, { owner, data, ts: serverTimestamp() });
+  cache.set(ref.id, data); idbPut(ref.id, data);
+  return ref.id;
+}
 export const img = (id, cls = "", alt = "") => id ? `<img class="${cls}" data-media="${esc(id)}" alt="${esc(alt)}" loading="lazy">` : "";
 // imagem guardada (data URL), para montar a arte de story
 export async function mediaSrc(id) {
