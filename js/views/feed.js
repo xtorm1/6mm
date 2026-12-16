@@ -203,14 +203,68 @@ document.addEventListener("load", e => {
   }
 }, true);
 
-// visualizador: tocar numa foto de publicação mostra a imagem inteira, sem corte
+// visualizador: tocar numa foto amplia (posts, eventos, campos, Market, briefing, equipamento, foto e capa do perfil)
+// várias fotos: setas ou deslizar para o lado; zoom: toque duplo ou pinça; arrastar para mover com zoom
+const LB_SEL = ".pics img, .covers img, .bmap img, .gpic img, .ficha .cover img, .ficha .avbig img";
 document.addEventListener("click", e => {
-  const im = e.target.closest?.(".pics img, .covers img"); if (!im || !im.src || im.classList.contains("bgblur")) return;
-  const lb = document.createElement("div");
-  lb.className = "lb"; lb.innerHTML = `<img src="${im.src}" alt=""><button class="x" aria-label="Fechar">✕</button>`;
-  lb.onclick = () => lb.remove();
-  document.body.append(lb);
+  const im = e.target.closest?.(LB_SEL); if (!im || !im.src || im.classList.contains("bgblur")) return;
+  const grp = im.closest(".pics, .covers");
+  const list = grp ? [...grp.querySelectorAll("img")].filter(x => !x.classList.contains("bgblur") && x.src) : [im];
+  openViewer(list.map(x => x.src), Math.max(0, list.indexOf(im)));
 });
+function openViewer(srcs, i) {
+  const lb = document.createElement("div"), many = srcs.length > 1;
+  lb.className = "lb"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-label", "Foto ampliada");
+  lb.innerHTML = `<img alt="" draggable="false"><button class="x" aria-label="Fechar">✕</button>${many ? '<button class="lbn prev" aria-label="Foto anterior">‹</button><button class="lbn next" aria-label="Próxima foto">›</button><span class="lbc"></span>' : ""}<span class="lbhint">Toque duas vezes ou use dois dedos para dar zoom</span>`;
+  const pic = lb.querySelector("img");
+  let z = 1, x = 0, y = 0;
+  const apply = () => { pic.style.transform = `translate(${x}px,${y}px) scale(${z})`; lb.classList.toggle("zoom", z > 1); };
+  const reset = () => { z = 1; x = 0; y = 0; apply(); };
+  const show = n => { i = (n + srcs.length) % srcs.length; pic.src = srcs[i]; reset(); const c = lb.querySelector(".lbc"); if (c) c.textContent = `${i + 1} / ${srcs.length}`; };
+  const close = () => { lb.remove(); document.removeEventListener("keydown", key); };
+  const key = e => { if (e.key === "Escape") close(); if (many && e.key === "ArrowRight") show(i + 1); if (many && e.key === "ArrowLeft") show(i - 1); };
+  document.addEventListener("keydown", key);
+  lb.onclick = e => {
+    if (e.target.closest(".x")) return close();
+    if (e.target.closest(".next")) return show(i + 1);
+    if (e.target.closest(".prev")) return show(i - 1);
+    if (e.target === lb && z === 1) close(); // toque fora da foto fecha
+  };
+  // toque duplo (ou duplo clique): zoom 2,5× no ponto tocado / volta ao normal
+  let lastTap = 0;
+  const dbl = (cx, cy) => {
+    if (z > 1) return reset();
+    const r = pic.getBoundingClientRect(); z = 2.5;
+    x = (r.left + r.width / 2 - cx) * (z - 1); y = (r.top + r.height / 2 - cy) * (z - 1); apply();
+  };
+  pic.addEventListener("dblclick", e => dbl(e.clientX, e.clientY));
+  // gestos: pinça, arrastar com zoom, deslizar para trocar de foto
+  let t0 = null, d0 = 0, z0 = 1, sx = 0, sy = 0, ox = 0, oy = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  lb.addEventListener("touchstart", e => {
+    if (e.touches.length === 2) { d0 = dist(e.touches); z0 = z; t0 = null; return; }
+    const t = e.touches[0]; t0 = Date.now(); sx = t.clientX; sy = t.clientY; ox = x; oy = y;
+  }, { passive: true });
+  lb.addEventListener("touchmove", e => {
+    if (e.touches.length === 2 && d0) { z = Math.min(5, Math.max(1, z0 * dist(e.touches) / d0)); if (z === 1) { x = 0; y = 0; } apply(); e.preventDefault(); return; }
+    if (z > 1 && e.touches.length === 1) { const t = e.touches[0]; x = ox + t.clientX - sx; y = oy + t.clientY - sy; apply(); e.preventDefault(); }
+  }, { passive: false });
+  lb.addEventListener("touchend", e => {
+    if (e.touches.length) return;
+    if (d0) { d0 = 0; return; }
+    if (t0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - t0;
+    if (z === 1 && many && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) { show(i + (dx < 0 ? 1 : -1)); return; }
+    if (z === 1 && dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 600) { close(); return; } // deslizar para baixo fecha
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && e.target === pic) {
+      const now = Date.now();
+      if (now - lastTap < 300) { dbl(t.clientX, t.clientY); lastTap = 0; e.preventDefault(); } else lastTap = now;
+    }
+  });
+  document.body.append(lb);
+  show(i);
+  setTimeout(() => lb.querySelector(".lbhint")?.classList.add("off"), 2200);
+}
 
 // eventos para "Marcar evento": os que a pessoa confirmou presença ou organizou (qualquer data)
 // e todos os jogos dos últimos 30 dias (quem foi sem confirmar no app também pode marcar e contar presença)

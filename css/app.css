@@ -535,3 +535,15 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .ushare:hover,.pshare2:hover{background:var(--acc);border-color:var(--acc)}
 .card.prod{position:relative}
 .prodone .card{box-shadow:none;margin:0}
+
+/* visualizador de fotos: galeria e zoom */
+.lb{touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+.lb img{transition:transform .18s ease;will-change:transform;cursor:zoom-in;touch-action:none}
+.lb.zoom img{cursor:grab;transition:none}
+.lb .lbn{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:0;background:rgba(241,236,220,.18);color:#fff;font:700 34px/1 system-ui;display:grid;place-items:center;box-shadow:none}
+.lb .prev{left:10px}.lb .next{right:10px}
+.lb.zoom .lbn{display:none}
+.lb .lbc{position:absolute;top:20px;left:50%;transform:translateX(-50%);color:#f1ecdc;font-weight:700;font-size:14px;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:99px}
+.lb .lbhint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);color:#f1ecdc;font-size:13px;background:rgba(0,0,0,.5);padding:5px 12px;border-radius:99px;white-space:nowrap;transition:opacity .5s}
+.lb .lbhint.off{opacity:0}
+.bmap img,.gpic img,.ficha .cover img,.ficha .avbig img{cursor:zoom-in}
