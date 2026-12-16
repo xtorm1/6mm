@@ -91,8 +91,8 @@ export async function renderEvents(el, _, alive, one = null) {
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine || S.admin ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${mine || S.admin ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
-        ${mine || S.admin ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
         ${mine || S.admin ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
+        ${mine || S.admin ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
       </div></article>`;
   };
   const draw = () => {
