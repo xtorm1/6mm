@@ -27,6 +27,7 @@ const TXT = {
   evteam: n => `criou ${n.text} em nome da equipe.`,
   dmloja: n => `escreveu para a loja: “${n.text}”. Responda em Mensagens, no bloco da loja.`,
   dmpela: n => `respondeu pela loja: “${n.text}”`,
+  campoev: n => `marcou um novo jogo num campo que você segue: ${n.text}`,
   gestor: n => `convidou você para administrar ${n.text}. Aceite no perfil dela para anunciar em nome dela no Market.`,
   gestorok: n => `aceitou administrar ${n.text}. Agora pode anunciar em nome dela no Market.`,
   presenca: n => `confirmou sua presença em ${n.text}. Conta para o ranking de assiduidade! 🎯`,
@@ -38,7 +39,7 @@ const TXT = {
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evtransfer: "#evento/" + n.ref, fieldtransfer: "#campo/" + n.ref, evedit: "#evento/" + n.ref, presenca: "#evento/" + n.ref, gestor: "#perfil/" + n.ref, dmloja: "#msg/" + n.ref, dmpela: "#msg/" + n.ref, gestorok: "#perfil/" + n.ref, proposta: "#eventos", propok: n.ref ? "#evento/" + n.ref : "#eventos", propno: "#eventos", evteam: "#evento/" + n.ref, falta: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref, review: "#perfil/" + n.ref,
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evtransfer: "#evento/" + n.ref, fieldtransfer: "#campo/" + n.ref, evedit: "#evento/" + n.ref, presenca: "#evento/" + n.ref, gestor: "#perfil/" + n.ref, campoev: "#evento/" + n.ref, dmloja: "#msg/" + n.ref, dmpela: "#msg/" + n.ref, gestorok: "#perfil/" + n.ref, proposta: "#eventos", propok: n.ref ? "#evento/" + n.ref : "#eventos", propno: "#eventos", evteam: "#evento/" + n.ref, falta: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref, review: "#perfil/" + n.ref,
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 

@@ -637,3 +637,11 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .pweye:focus-visible{outline:2px solid #ff6b1a}
 
 .pwmsg{display:block;min-height:1.2em;margin-top:4px}.pwmsg.ok{color:#3c9a3a;font-weight:700}.pwmsg.bad{color:#c0392b;font-weight:700}
+
+/* seguir campo */
+.fsegrow{display:flex;align-items:center;gap:10px;margin:8px 0 4px}
+.fsegue{padding:8px 14px;min-height:38px}
+.fsegue.on{color:#ff6b1a;border-color:#ff6b1a}
+.fcampos{display:grid;gap:6px;padding:12px 14px;border-left:4px solid #3c9a3a}
+.fcampos a{display:grid;text-decoration:none;color:inherit;padding:6px 0;border-top:1px solid var(--line)}
+.fcampos a span{font-weight:700}.fcampos small{color:var(--mute);font-size:13px}

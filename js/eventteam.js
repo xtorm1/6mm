@@ -63,6 +63,7 @@ export async function createAsMember(team, data, r) {
     const ref = doc(collection(db, "events"));
     await setDoc(ref, { author: me, team, ...data, ts: serverTimestamp() });
     notify(team, "evteam", ref.id, data.name);
+    if (data.field) import("./campos.js").then(m => m.notifyFieldFollowers(data.field, ref.id, data.name, data.fieldName)).catch(() => { });
     return "Evento publicado em nome da equipe!";
   }
   if (start <= Date.now()) throw Object.assign(new Error("A data do jogo precisa ser futura para enviar a proposta."), { code: "msg" });
@@ -129,6 +130,7 @@ export async function proposalsPanel(box, r, briefHtml) {
           bt.delete(doc(db, "propostas", p.id));
           await bt.commit();
           notify(p.author, "propok", p.id, p.data.name);
+          if (p.data.field) import("./campos.js").then(m => m.notifyFieldFollowers(p.data.field, p.id, p.data.name, p.data.fieldName)).catch(() => { });
           toast("Aprovado! O evento já está no calendário.");
         } else {
           const ev = await getDoc(doc(db, "events", p.ev));

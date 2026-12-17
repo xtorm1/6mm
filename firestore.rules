@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle', 'classes', 'tlDe']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle', 'classes', 'tlDe', 'campos']; }
     // @nome: só vale se o registro em /handles apontar para a própria pessoa
     function handleOk() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['handle'])
@@ -406,7 +406,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok', 'dmloja', 'dmpela']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok', 'dmloja', 'dmpela', 'campoev']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

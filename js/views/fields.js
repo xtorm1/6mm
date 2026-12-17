@@ -2,6 +2,7 @@
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify, shareLink } from "../ui.js";
+import { followBtn, toggleFollow, followersCount } from "../campos.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 import { ownerBox, bindOwner } from "../owner.js";
 import { notify } from "../data.js";
@@ -57,6 +58,7 @@ export async function renderField(el, id, alive) {
     <article class="card">
       ${f.photos?.length ? `<div class="covers ${f.photos.length === 1 ? "one" : ""}" style="margin:-14px -14px 12px">${f.photos.map(p => img(p, "", f.name)).join("")}</div>` : ""}
       <div class="fhead"><h2 style="margin:0">🏞️ ${esc(f.name)}</h2><button class="fshare" id="fsh" aria-label="Compartilhar campo" title="Compartilhar campo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button></div>
+      ${S.user ? `<div class="fsegrow">${followBtn(id)}<small class="meta" id="fsegn"></small></div>` : ""}
       <p class="meta" style="margin:4px 0 8px">${esc(locOf(f))}${f.uf !== "EX" ? " · " + esc(regionOf(f.uf)) : ""}</p>
       ${f.address ? `<p style="margin:0 0 8px">${esc(f.address)} · <a href="${esc(safeUrl(f.maps) || mapsUrl(f.address + " " + locOf(f)))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>` : ""}
       ${f.desc ? `<p class="txt">${linkify(f.desc)}</p>` : ""}
@@ -68,6 +70,11 @@ export async function renderField(el, id, alive) {
     <h3 class="sub">Eventos que já aconteceram</h3>${past.length ? `<div class="col">${past.map(evRow).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>'}`;
   $("#fe", el)?.addEventListener("click", () => fieldForm(f));
   $("#fsh", el)?.addEventListener("click", () => shareField(f, us[f.author], prox));
+  // seguir campo: sem aprovação; os jogos do campo aparecem no Feed de quem segue
+  let nSeg = null;
+  const drawN = () => { const n = $("#fsegn", el); if (n && nSeg !== null) n.textContent = `${nSeg} ${nSeg === 1 ? "seguidor" : "seguidores"}`; };
+  followersCount(id).then(n => { nSeg = n; drawN(); });
+  el.querySelector(".fsegrow")?.addEventListener("click", e => { const b = e.target.closest("#fseg"); if (b) toggleFollow(id, b, d => { if (nSeg !== null) { nSeg = Math.max(0, nSeg + d); drawN(); } }); });
   $("#fd", el)?.addEventListener("click", async () => {
     if (!await confirmBox("Apagar este campo? Os eventos continuam, mas perdem o vínculo com ele.", "Apagar")) return;
     try { await deleteDoc(doc(db, "fields", id)); dropMedia(f.photos); cache = null; toast("Campo apagado."); location.hash = "#campos"; } catch (e) { toast(errMsg(e)); }
