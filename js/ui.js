@@ -270,3 +270,21 @@ export async function shareLink(title, text, hash, mediaId = "") {
   if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
   open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
 }
+
+// ---------- campo de senha: ícone de olho para mostrar/ocultar o que foi digitado ----------
+const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a10.6 10.6 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+function addEye(inp) {
+  if (inp.dataset.eye) return; inp.dataset.eye = "1";
+  const w = document.createElement("span"); w.className = "pwwrap";
+  inp.replaceWith(w); w.append(inp);
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pweye"; b.innerHTML = EYE; b.setAttribute("aria-label", "Mostrar senha"); b.setAttribute("aria-pressed", "false");
+  b.onclick = () => {
+    const show = inp.type === "password"; inp.type = show ? "text" : "password";
+    b.innerHTML = show ? EYE_OFF : EYE; b.setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); b.setAttribute("aria-pressed", String(show));
+    inp.focus({ preventScroll: true });
+  };
+  w.append(b);
+}
+new MutationObserver(() => document.querySelectorAll('input[type="password"]:not([data-eye])').forEach(addEye)).observe(document.documentElement, { childList: true, subtree: true });

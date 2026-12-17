@@ -628,3 +628,10 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .ytlite .ytplay:hover svg,.ytlite .ytplay:focus-visible svg{transform:scale(1.08)}
 .ytlite.short{padding-top:0;aspect-ratio:9/16;max-height:70vh;width:min(100%,calc(70vh * 9 / 16));margin-inline:auto}
 .ytlite.short iframe{position:absolute;inset:0}
+
+/* mostrar/ocultar senha */
+.pwwrap{position:relative;display:block}
+.pwwrap input{width:100%;padding-right:48px}
+.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--mute);box-shadow:none;cursor:pointer}
+.pweye:hover,.pweye[aria-pressed="true"]{color:#ff6b1a}
+.pweye:focus-visible{outline:2px solid #ff6b1a}
