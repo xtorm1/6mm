@@ -218,7 +218,7 @@ export async function renderProfile(el, id, alive) {
       if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
       if (a === "orgev") return orgList(u, orgEvs);
       // seguidores: de Equipe/Associação qualquer um vê; de pessoas, só quem se segue
-      if (a === "followers") { if (full || ["equipe", "associacao"].includes(u.type)) followersModal(id, u); return; }
+      if (a === "followers") { if (full || ["equipe", "associacao"].includes(u.type)) followersModal(id, u, { tls: tlSet, funcs }); return; }
       if (a === "follow") {
         if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }
         else { await requestFollow(id); toast("Pedido enviado. Quando aceito, vocês passam a se seguir."); }
@@ -361,7 +361,7 @@ function giveBrasao(to, member, team) {
 }
 
 // lista de seguidores (só para quem se segue com o perfil, o próprio dono e o admin); os que também seguem você (em comum) aparecem primeiro e marcados
-async function followersModal(id, u) {
+async function followersModal(id, u, extra = {}) {
   const me = S.user?.uid;
   const close = modal(`Seguidores de ${u.name}`, `<p class="meta" id="fcm" style="margin:0 0 8px">Carregando…</p><input id="fq" placeholder="Buscar pelo nome" autocomplete="off" hidden><div class="people flist" id="fl"></div>`, async b => {
     try {
@@ -370,15 +370,18 @@ async function followersModal(id, u) {
         me && me !== id ? getDocs(query(collection(db, "follows"), where("a", "==", me), limit(1000))).then(x => new Set(x.docs.map(d => d.data().b))).catch(() => new Set()) : Promise.resolve(new Set())
       ]);
       const ids = fs.docs.map(d => d.data().a), us = await getUsers(ids);
+      const isTLx = i => extra.tls?.size ? extra.tls.has(i) : !!us[i]?.tlDe;
+      const peso = r => isTLx(r.i) ? 0 : extra.funcs?.[r.i] ? 1 : r.eu ? 2 : r.c ? 3 : 4;
       const rows = ids.filter(i => us[i]).map(i => ({ i, u: us[i], c: mine.has(i), eu: i === me }))
-        .sort((x, y) => (y.eu - x.eu) || (y.c - x.c) || String(x.u.name).localeCompare(String(y.u.name), "pt-BR"));
+        // ordem: Team Leaders (da equipe, ou qualquer TL no perfil de pessoa), quem tem função na equipe, você, em comum, demais (A–Z)
+        .sort((x, y) => peso(x) - peso(y) || String(x.u.name).localeCompare(String(y.u.name), "pt-BR"));
       const nc = rows.filter(r => r.c).length;
       b.querySelector("#fcm").innerHTML = me && me !== id
         ? (nc ? `<b>${nc}</b> seguidor${nc === 1 ? "" : "es"} em comum com você${nc ? ` (aparece${nc === 1 ? "" : "m"} primeiro)` : ""}.` : "Nenhum seguidor em comum com você.")
         : `${rows.length} seguidor${rows.length === 1 ? "" : "es"}.`;
       const draw = (f = "") => {
         const v = f ? rows.filter(r => String(r.u.name).toLowerCase().includes(f) || String(r.u.handle || "").includes(f)) : rows;
-        b.querySelector("#fl").innerHTML = v.map(r => `<div class="${r.c ? "comum" : ""}">${userLink({ id: r.i, ...r.u })}${r.eu ? '<span class="chip">você</span>' : r.c ? '<span class="chip comum">🤝 em comum</span>' : ""}</div>`).join("") || '<p class="meta">Ninguém encontrado.</p>';
+        b.querySelector("#fl").innerHTML = v.map(r => `<div class="${r.c ? "comum" : ""}">${userLink({ id: r.i, ...r.u }, { tl: isTLx(r.i) })}${extra.funcs?.[r.i] ? `<span class="chip fn">${esc(extra.funcs[r.i].titulo)}</span>` : ""}${r.eu ? '<span class="chip">você</span>' : r.c ? '<span class="chip comum">🤝 em comum</span>' : ""}</div>`).join("") || '<p class="meta">Ninguém encontrado.</p>';
       };
       draw();
       const q = b.querySelector("#fq");
