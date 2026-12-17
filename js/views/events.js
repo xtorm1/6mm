@@ -229,7 +229,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
   const old = ed ? (ev.covers || []).filter(Boolean) : [];
   const v = k => esc(ed ? ev[k] || "" : "");
   modal(cl ? "Clonar evento" : ed ? "Editar evento" : "Novo evento", `<form>
-    ${cl ? '<p class="recbox" style="margin:0 0 12px"><b>Cópia do evento</b><span>Está tudo igual ao original. Escolha a <b>nova data</b> e ajuste o que quiser antes de criar.</span></p>' : ""}
+    ${cl ? '<p class="recbox" style="margin:0 0 12px"><b>Clone do evento</b><span>Está tudo igual ao original. Escolha a <b>nova data</b> e ajuste o que quiser antes de criar.</span></p>' : ""}
     ${S.admin ? `<fieldset class="ownf"><legend>Organizador (só admin)</legend>
       <div id="owncur" class="meta" style="margin:0 0 6px"></div>
       <input id="ownq" autocomplete="off" placeholder="Transferir para: nome da equipe ou @nome">
@@ -375,7 +375,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
         } else {
           const ref = await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
           if (owner !== S.user.uid) notify(owner, "evtransfer", ref.id, data.name);
-          close(); toast(cl ? "Cópia criada! Confira na lista de eventos." : "Evento criado!");
+          close(); toast(cl ? "Clone criado! Confira na lista de eventos." : "Evento criado!");
         }
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = label; }
     };
