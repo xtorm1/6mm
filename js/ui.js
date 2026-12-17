@@ -59,10 +59,12 @@ export function modal(title, html, onMount, onClose) {
   wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="boxhead"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Fechar">✕</button></div><div class="boxbody">${html}</div></div>`;
   document.body.append(wrap);
   let open = true;
-  const close = () => { if (!open) return; open = false; wrap.remove(); document.removeEventListener("keydown", key); onClose?.(); };
+  const close = () => { if (!open) return; open = false; wrap.remove(); document.removeEventListener("keydown", key); removeEventListener("hashchange", close); onClose?.(); };
   const key = e => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", key);
-  wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("[data-close]")) close(); });
+  // tocar num link do app dentro da janela (ex.: nome do vendedor) fecha a janela e abre a página
+  addEventListener("hashchange", close);
+  wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("[data-close]") || e.target.closest('a[href^="#"]')) close(); });
   onMount?.(wrap.querySelector(".boxbody"), close);
   wrap.querySelector(".boxbody input, .boxbody textarea, .boxbody select")?.focus();
   return close;
