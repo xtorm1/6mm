@@ -161,11 +161,9 @@ export async function renderProfile(el, id, alive) {
       body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from).sort((a, b) => ordem(a) - ordem(b) || String(people[a]?.name || "").localeCompare(String(people[b]?.name || ""), "pt-BR")), i => `${funcs[i] ? `<span class="chip fn" title="${esc(fnMod.PERMS.filter(([k]) => funcs[i].perms?.[k]).map(([, l]) => l).join(" · "))}">${esc(funcs[i].titulo)}</span>` : ""}${gestor && i !== S.user.uid ? ` <button class="x" data-fn="${esc(i)}">${funcs[i] ? "editar função" : "atribuir função"}</button>` : ""}${isTeam ? ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : ""}`)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
-      body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
     }
     if (t === "associacao") {
       body += `<h3 class="sub">Equipes filiadas (${V.filiadas.length})</h3>${plist(V.filiadas)}`;
-      body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
     }
     if (t === "armeiro" || u.armeiro) body += `<h3 class="sub">Armeiro das Equipes</h3>${plist(V.armeiroDe)}${d.armserv ? `<div class="card" style="margin-top:10px"><b>Serviços de armeiro</b><p class="txt" style="margin:4px 0 0">${esc(d.armserv)}</p></div>` : ""}`;
     // medalhas e brasões
@@ -192,7 +190,7 @@ export async function renderProfile(el, id, alive) {
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
-    <div class="stats">${full && nFollow ? `<button class="statbtn" data-act="followers" aria-label="Ver seguidores"><b>${nFollow}</b> ${nFollow === 1 ? "seguidor" : "seguidores"}</button>` : `<span><b>${nFollow ?? "–"}</b> ${nFollow === 1 ? "seguidor" : "seguidores"}</span>`}<span><b>${nPosts ?? "–"}</b> ${nPosts === 1 ? "publicação" : "publicações"}</span>${t === "equipe" ? (canSee && V.membros.length ? `<button class="statbtn" data-act="membros" aria-label="Ver membros"><b>${V.membros.length}</b> ${V.membros.length === 1 ? "membro" : "membros"}</button>` : `<span><b>${V.membros.length}</b> ${V.membros.length === 1 ? "membro" : "membros"}</span>`) : ""}${u.evCount ? `<span><b>${u.evCount}</b> ${u.evCount === 1 ? "evento" : "eventos"}</span>` : ""}</div>
+    <div class="stats">${(full || ["equipe", "associacao"].includes(t)) && nFollow ? `<button class="statbtn" data-act="followers" aria-label="Ver seguidores"><b>${nFollow}</b> ${nFollow === 1 ? "seguidor" : "seguidores"}</button>` : `<span><b>${nFollow ?? "–"}</b> ${nFollow === 1 ? "seguidor" : "seguidores"}</span>`}<span><b>${nPosts ?? "–"}</b> ${nPosts === 1 ? "publicação" : "publicações"}</span>${t === "equipe" ? (canSee && V.membros.length ? `<button class="statbtn" data-act="membros" aria-label="Ver membros"><b>${V.membros.length}</b> ${V.membros.length === 1 ? "membro" : "membros"}</button>` : `<span><b>${V.membros.length}</b> ${V.membros.length === 1 ? "membro" : "membros"}</span>`) : ""}${u.evCount ? `<span><b>${u.evCount}</b> ${u.evCount === 1 ? "evento" : "eventos"}</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   // arte do convite: gerada em segundo plano para o toque em "Convidar amigos" já sair com a imagem
@@ -219,7 +217,8 @@ export async function renderProfile(el, id, alive) {
       if (a === "atividade") return import("../atividade.js").then(m => m.openActivity(id));
       if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
       if (a === "orgev") return orgList(u, orgEvs);
-      if (a === "followers") { if (full) followersModal(id, u); return; }
+      // seguidores: de Equipe/Associação qualquer um vê; de pessoas, só quem se segue
+      if (a === "followers") { if (full || ["equipe", "associacao"].includes(u.type)) followersModal(id, u); return; }
       if (a === "follow") {
         if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }
         else { await requestFollow(id); toast("Pedido enviado. Quando aceito, vocês passam a se seguir."); }
