@@ -586,3 +586,6 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 @media(min-width:720px){.medals{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.medal svg{max-width:70px}.medal figcaption{font-size:12px}}
 
 .tlwarn{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff3e6,#3a2a17);font-size:14px;line-height:1.4}
+
+#membros{scroll-margin-top:90px}
+.sub.flash{color:#ff6b1a;transition:color .3s}

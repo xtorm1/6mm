@@ -124,7 +124,7 @@ export async function renderProfile(el, id, alive) {
   if (!canSee) {
     body = `<div class="lock-note">🔒<div><b>Perfil privado</b><p class="meta" style="margin:0">Peça para seguir. Quando vocês se seguirem mutuamente, as informações completas aparecem.</p></div></div>`;
   } else {
-    body += `<div class="card">
+    const descCard = `<div class="card">
       ${d.bio ? `<p class="txt">${esc(d.bio)}</p>` : ""}
       ${t === "equipe" && u.recruiting ? `<div class="recbox"><b>📣 Recrutando novos operadores</b>${d.recruitMsg ? `<span>${esc(d.recruitMsg)}</span>` : ""}${S.me.type === "operador" && !mine ? "<small>Use o botão <b>Pedir chancela: Membro</b> acima.</small>" : ""}</div>` : ""}
       ${d.mission ? `<p><b>Missão:</b> ${esc(d.mission)}</p>` : ""}
@@ -133,11 +133,12 @@ export async function renderProfile(el, id, alive) {
       ${safeUrl(d.ecommerce) ? `<p><a class="pri" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(safeUrl(d.ecommerce))}" target="_blank" rel="noopener">Visitar loja online</a></p>` : ""}
       ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
     </div>`;
+    body += descCard;
     // vínculos por tipo
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
       body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
-      body += `<h3 class="sub">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
       body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
@@ -151,7 +152,9 @@ export async function renderProfile(el, id, alive) {
     const auto = [postMedal(nPosts || 0), eventsMedal(u.evCount || 0), recruiterMedal(nRec || 0), done ? completeMedal() : "", veteranMedal(u.createdAt?.toMillis?.())].join("");
     const ev = awards.filter(a => a.kind === "temporada").sort((a, b) => b.ano - a.ano || a.pos - b.pos).map(a => seasonMedal(a.pos, a.div, a.ano)).join("") + awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
-    body = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}` + body;
+    // ordem: descrição › insígnias e conquistas › vínculos (Team Leader, membros…)
+    const medalhas = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}`;
+    body = descCard + medalhas + body.slice(descCard.length);
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">⭐ Avaliações</h3><div id="revs"><p class="meta">Carregando…</p></div>`;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
     if ((t === "lojista" || t === "armeiro") && S.user) body += `<div id="gestores"></div>`;
@@ -166,7 +169,7 @@ export async function renderProfile(el, id, alive) {
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
-    <div class="stats">${full && nFollow ? `<button class="statbtn" data-act="followers" aria-label="Ver seguidores"><b>${nFollow}</b> seguidores ›</button>` : `<span><b>${nFollow ?? "–"}</b> seguidores</span>`}<span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
+    <div class="stats">${full && nFollow ? `<button class="statbtn" data-act="followers" aria-label="Ver seguidores"><b>${nFollow}</b> seguidores ›</button>` : `<span><b>${nFollow ?? "–"}</b> seguidores</span>`}<span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? (canSee && V.membros.length ? `<button class="statbtn" data-act="membros" aria-label="Ver membros"><b>${V.membros.length}</b> membros ›</button>` : `<span><b>${V.membros.length}</b> membros</span>`) : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   // arte do convite: gerada em segundo plano para o toque em "Convidar amigos" já sair com a imagem
@@ -190,6 +193,7 @@ export async function renderProfile(el, id, alive) {
     const b = e.target.closest("button"); if (!b) return;
     const a = b.dataset.act;
     try {
+      if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
       if (a === "followers") { if (full) followersModal(id, u); return; }
       if (a === "follow") {
         if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }

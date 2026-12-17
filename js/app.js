@@ -162,7 +162,7 @@ function askLogin(msg) {
     <div class="row"><button class="ghost" data-close>Agora não</button><a class="pri" href="#entrar" data-close style="display:inline-grid;place-items:center;text-decoration:none">Entrar ou criar conta</a></div>`);
 }
 // no modo visitante, botões de interação pedem login em vez de agir
-const BLOCK = ['article [data-pick]', "[data-emo]", "[data-cm]", "[data-go]", '[data-act]:not([data-act="shareprof"])', "[data-del]", "[data-delcm]", "[data-delpost]", "[data-delprod]",
+const BLOCK = ['article [data-pick]', "[data-emo]", "[data-cm]", "[data-go]", '[data-act]:not([data-act="shareprof"]):not([data-act="membros"])', "[data-del]", "[data-delcm]", "[data-delpost]", "[data-delprod]",
   "[data-edit]", "[data-editpost]", "[data-award]", "[data-rep]", "[data-repprod]", "[data-fa]", "[data-fd]", "[data-ch]", "[data-ca]", "[data-cd]", "[data-rev]", "[data-gedit]", "[data-gdel]",
   "[data-gadd]", "[data-newev]", "#ne", "#np", "#nf", "#fe", "#fd", '[data-x="chat"]', '[data-x="rep"]', "[data-revdel]"].join(",");
 document.addEventListener("click", e => {
