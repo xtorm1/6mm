@@ -239,8 +239,8 @@ export async function renderEditProfile(el, arg, alive) {
   }
   el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Editar perfil</h2><p>${own ? "" : `<span class="chip o">Admin</span> Editando <b>${esc(u.name)}</b> · `}Tipo: <b>${esc(TYPES[type])}</b></p></div></div>
     ${own ? `<fieldset class="hbox"><legend>Seu link curto</legend>
-      <div class="hrow"><span>xtorm1.github.io/6mm/#@</span><input id="hnd" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="seunome" value="${esc(u.handle || "")}"><button type="button" class="pri" id="hsave">Salvar</button></div>
-      <small class="meta" id="hmsg">3 a 20 caracteres: letras minúsculas, números, ponto ou _. É o que aparece no link para compartilhar seu perfil.</small></fieldset>` : ""}
+      <div class="hrow"><span>xtorm1.github.io/6mm/#@</span><input id="hnd" maxlength="25" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="seunome" value="${esc(u.handle || "")}"><button type="button" class="pri" id="hsave">Salvar</button></div>
+      <small class="meta" id="hmsg">3 a 25 caracteres: letras minúsculas, números, ponto ou _. É o que aparece no link para compartilhar seu perfil.</small></fieldset>` : ""}
     <form id="pf">${profileFields(type, u, d)}
     ${own ? `<fieldset><legend>Notificações</legend><label class="inline"><input type="checkbox" name="notif" ${u.notif !== false ? "checked" : ""}> Receber notificações no navegador</label><p class="meta">Funciona enquanto o 6mm estiver aberto (em outra aba ou minimizado).</p></fieldset>` : ""}
     <div class="row"><a class="ghost" href="#perfil/${esc(me)}" style="display:inline-grid;place-items:center;text-decoration:none">Cancelar</a><button class="pri">Salvar</button></div></form>
@@ -250,20 +250,20 @@ export async function renderEditProfile(el, arg, alive) {
   // @nome de usuário (único): reserva o novo e libera o antigo numa só gravação
   if (own) {
     const inp = $("#hnd", el), msg = $("#hmsg", el), btn = $("#hsave", el);
-    const clean = v => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
+    const clean = v => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_.]/g, "").slice(0, 25);
     let t = 0;
     inp.oninput = () => {
       const v = clean(inp.value); if (v !== inp.value) inp.value = v;
       clearTimeout(t);
       if (v === (u.handle || "")) { msg.textContent = v ? "Esse é o seu link atual." : ""; return; }
-      if (!/^[a-z0-9_.]{3,20}$/.test(v)) { msg.textContent = "Use de 3 a 20 caracteres: letras, números, ponto ou _."; return; }
+      if (!/^[a-z0-9_.]{3,25}$/.test(v)) { msg.textContent = "Use de 3 a 25 caracteres: letras, números, ponto ou _."; return; }
       msg.textContent = "Verificando…";
       t = setTimeout(async () => { const x = await getDoc(doc(db, "handles", v)).catch(() => null); if (inp.value === v) msg.textContent = x?.exists() ? `@${v} já está em uso. Tente outro.` : `@${v} está livre! Toque em Salvar.`; }, 350);
     };
     btn.onclick = async () => {
       const v = clean(inp.value), old = u.handle || "";
       if (v === old) return toast("Nada mudou.");
-      if (v && !/^[a-z0-9_.]{3,20}$/.test(v)) return toast("Use de 3 a 20 caracteres: letras, números, ponto ou _.");
+      if (v && !/^[a-z0-9_.]{3,25}$/.test(v)) return toast("Use de 3 a 25 caracteres: letras, números, ponto ou _.");
       btn.disabled = true;
       try {
         if (v) { const x = await getDoc(doc(db, "handles", v)); if (x.exists()) throw new Error(`@${v} já está em uso.`); }

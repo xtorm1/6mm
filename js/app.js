@@ -194,8 +194,8 @@ export function enterApp(me) {
 // link curto automático: cria o @ uma única vez, a partir do codinome (ou do nome); depois só muda se a pessoa trocar
 async function autoHandle() {
   const me = S.user.uid;
-  let base = String(S.me.callsign || S.me.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16);
-  if (base.length < 3) base = (base + "operador").slice(0, 16);
+  let base = String(S.me.callsign || S.me.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 21);
+  if (base.length < 3) base = (base + "operador").slice(0, 21);
   const tries = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(n => base + n), base + Math.floor(100 + Math.random() * 900)];
   for (const h of tries) {
     const x = await getDoc(doc(db, "handles", h));

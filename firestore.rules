@@ -161,7 +161,7 @@ service cloud.firestore {
     match /handles/{h} {
       allow get: if true;
       allow list: if false;
-      allow create: if active() && h.matches('^[a-z0-9_.]{3,20}$') && request.resource.data.uid == uid()
+      allow create: if active() && h.matches('^[a-z0-9_.]{3,25}$') && request.resource.data.uid == uid()
         && getAfter(/databases/$(database)/documents/users/$(uid())).data.handle == h;
       allow delete: if signed() && (resource.data.uid == uid() || isAdmin());
     }
