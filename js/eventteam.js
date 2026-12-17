@@ -14,15 +14,19 @@ const fmtDia = ms => new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", 
 // equipes em que o usuário é membro ou Team Leader (chancela aprovada)
 let cache = null;
 export async function myRoles(force = false) {
-  const me = S.user?.uid, empty = { member: new Set(), tl: new Set(), teams: {} };
+  const me = S.user?.uid, empty = { member: new Set(), tl: new Set(), teams: {}, direct: new Set(), approve: new Set(), chamada: new Set(), fn: {} };
   if (!me || S.me?.type !== "operador") return empty;
   if (!force && cache && cache.uid === me && Date.now() - cache.at < 5 * 6e4) return cache.r;
-  const r = { member: new Set(), tl: new Set(), teams: {} };
+  const r = { member: new Set(), tl: new Set(), teams: {}, direct: new Set(), approve: new Set(), chamada: new Set(), fn: {} };
   try {
     const s = await getDocs(query(collection(db, "chancelas"), where("from", "==", me), where("status", "==", "accepted"), limit(50)));
     s.docs.forEach(d => { const c = d.data(); if (c.kind === "tl") { r.tl.add(c.to); r.member.add(c.to); } if (c.kind === "membro") r.member.add(c.to); });
     const us = await getUsers([...r.member]);
     [...r.member].forEach(t => { if (["equipe", "associacao"].includes(us[t]?.type)) r.teams[t] = us[t]; else { r.member.delete(t); r.tl.delete(t); } });
+    // funções: TL tem tudo; quem tem função ganha só o que foi marcado
+    const { myFuncs } = await import("./funcoes.js"); r.fn = await myFuncs();
+    r.tl.forEach(t => { r.direct.add(t); r.approve.add(t); r.chamada.add(t); });
+    Object.entries(r.fn).forEach(([t, f]) => { if (!r.member.has(t)) return; if (f.perms?.eventos) r.direct.add(t); if (f.perms?.propostas) r.approve.add(t); if (f.perms?.chamada) r.chamada.add(t); });
   } catch { }
   cache = { uid: me, at: Date.now(), r };
   return r;
@@ -30,6 +34,8 @@ export async function myRoles(force = false) {
 export const canCreate = r => r.member.size > 0;
 // quem administra o evento: organizador, a equipe coautora, os TLs dela e o admin
 export const canManage = (ev, r) => !!ev && (ev.author === S.user?.uid || S.admin || (!!ev.team && (ev.team === S.user?.uid || r?.tl?.has(ev.team))));
+// função "chamada": chamada e destaques nos jogos da equipe
+export const canChamada = (ev, r) => !!ev && (canManage(ev, r) || !!r?.chamada?.has(ev.team || ev.author));
 export const isTeamMgr = (team, r) => !!team && (team === S.user?.uid || r?.tl?.has(team) || S.admin);
 
 async function teamLeaders(team) {
@@ -44,22 +50,22 @@ async function avisaEquipe(team, type, ref, text) {
 // campo "Em nome de" no formulário de evento (operador membro ou TL)
 export function teamPicker(r, cur = "") {
   const ids = Object.keys(r.teams); if (!ids.length) return "";
-  const opt = ids.map(t => `<option value="${esc(t)}" ${t === cur ? "selected" : ""}>${esc(r.teams[t].name)}${r.tl.has(t) ? " (você é TL)" : ""}</option>`).join("");
+  const opt = ids.map(t => `<option value="${esc(t)}" ${t === cur ? "selected" : ""}>${esc(r.teams[t].name)}${r.tl.has(t) ? " (você é TL)" : r.direct.has(t) ? ` (${esc(r.fn[t]?.titulo || "função")})` : ""}</option>`).join("");
   return `<label>Em nome de<select name="team" required>${ids.length > 1 ? '<option value="">Escolha a equipe…</option>' : ""}${opt}</select></label>
     <p class="meta" id="teamnote" style="margin:-6px 0 10px"></p>`;
 }
 export function teamNote(f, r) {
   const n = f.querySelector("#teamnote"); if (!n || !f.team) return;
   const t = f.team.value;
-  n.innerHTML = !t ? "" : r.tl.has(t)
-    ? `Como Team Leader, o evento é publicado direto. Você organiza; <b>${esc(r.teams[t].name)}</b> aparece como coautora.`
+  n.innerHTML = !t ? "" : r.direct.has(t)
+    ? `Como ${r.tl.has(t) ? "Team Leader" : esc(r.fn[t]?.titulo || "responsável")}, o evento é publicado direto. Você organiza; <b>${esc(r.teams[t].name)}</b> aparece como coautora.`
     : `O evento vai para <b>aprovação da ${esc(r.teams[t].name)}</b> (Equipe ou Team Leader). A proposta expira em ${PROP_DIAS} dias ou na data do jogo, o que vier primeiro. Depois de aprovado, você organiza: chamada, destaques e tudo mais.`;
 }
 
 // cria: TL publica direto; membro envia proposta
 export async function createAsMember(team, data, r) {
   const me = S.user.uid, start = data.start.toMillis();
-  if (r.tl.has(team) || S.admin) {
+  if (r.direct.has(team) || S.admin) {
     const ref = doc(collection(db, "events"));
     await setDoc(ref, { author: me, team, ...data, ts: serverTimestamp() });
     notify(team, "evteam", ref.id, data.name);
@@ -89,7 +95,7 @@ export async function proposalsPanel(box, r, briefHtml) {
   const me = S.user.uid, isTeam = ["equipe", "associacao"].includes(S.me?.type);
   const qs = [query(collection(db, "propostas"), where("author", "==", me), limit(20))];
   if (isTeam) qs.push(query(collection(db, "propostas"), where("team", "==", me), limit(40)));
-  r.tl.forEach(t => qs.push(query(collection(db, "propostas"), where("team", "==", t), limit(40))));
+  r.approve.forEach(t => qs.push(query(collection(db, "propostas"), where("team", "==", t), limit(40))));
   if (qs.length === 1 && !r.member.size) return;
   const map = new Map();
   for (const q of qs) { try { (await getDocs(q)).docs.forEach(d => map.set(d.id, { id: d.id, ...d.data() })); } catch { } }
@@ -102,7 +108,7 @@ export async function proposalsPanel(box, r, briefHtml) {
   if (!list.length) { box.innerHTML = ""; return; }
   const us = await getUsers([...new Set(list.flatMap(p => [p.author, p.team]))]);
   const row = p => {
-    const mgr = isTeamMgr(p.team, r), mine = p.author === me;
+    const mgr = isTeamMgr(p.team, r) || !!r.approve?.has(p.team), mine = p.author === me;
     const head = p.kind === "data"
       ? `<b>📅 Nova data: ${esc(p.evName || "evento")}</b><span class="meta">${esc(fmtRange(p.start, p.end))}</span>`
       : `<b>${esc(p.data.name)}</b><span class="meta">${p.data.tipo === "operacao" ? "⚔️ Operação" : "🎯 Jogo Aberto"} · ${esc(fmtRange(p.data.start, p.data.end))}${p.data.city ? " · " + esc(p.data.city) : ""}</span>`;

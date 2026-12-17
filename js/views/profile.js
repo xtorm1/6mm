@@ -52,7 +52,10 @@ export async function renderProfile(el, id, alive) {
     const fs = await getDocs(query(collection(db, "follows"), where("b", "==", id), limit(60))).catch(() => null);
     followers = fs ? fs.docs.map(x => x.data().a) : [];
   }
-  const people = await getUsers([...V.equipes, ...V.tlDe, ...V.tls.map(c => c.from), ...V.membros.map(c => c.from), ...V.filiadas, ...V.armeiros, ...V.armeiroDe, ...followers, ...awards.map(a => a.by)]);
+  // funções: as da equipe (lista de membros) ou as do operador (ficha)
+  const fnMod = await import("../funcoes.js");
+  const [funcs, myFns] = await Promise.all([u.type === "equipe" ? fnMod.teamFuncs(id) : {}, u.type === "operador" ? fnMod.funcsOf(id) : []]);
+  const people = await getUsers([...myFns.map(f => f.team), ...V.equipes, ...V.tlDe, ...V.tls.map(c => c.from), ...V.membros.map(c => c.from), ...V.filiadas, ...V.armeiros, ...V.armeiroDe, ...followers, ...awards.map(a => a.by)]);
   if (!alive()) return;
   // classes dos membros/TLs que ainda não têm a cópia no cartão (perfis antigos): busca em details
   if (u.type === "equipe") {
@@ -151,7 +154,9 @@ export async function renderProfile(el, id, alive) {
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
       body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
-      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
+      // Equipe e Team Leaders atribuem funções; todos veem o nome da função
+      const gestor = S.user && (mine || S.admin || V.tls.some(c => c.from === S.user.uid));
+      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), i => `${funcs[i] ? `<span class="chip fn" title="${esc(fnMod.PERMS.filter(([k]) => funcs[i].perms?.[k]).map(([, l]) => l).join(" · "))}">${esc(funcs[i].titulo)}</span>` : ""}${gestor && i !== S.user.uid ? ` <button class="x" data-fn="${esc(i)}">${funcs[i] ? "editar função" : "atribuir função"}</button>` : ""}${isTeam ? ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : ""}`)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
       body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
@@ -181,7 +186,7 @@ export async function renderProfile(el, id, alive) {
   if (["equipe", "associacao"].includes(t) && S.user && (id === S.user.uid || S.admin || V.tls.some(c => c.from === S.user.uid)))
     btns.push(`<button class="ghost" data-act="atividade">📜 Atividade da equipe</button>`);
   el.innerHTML = `<div class="card ficha" style="padding:0;overflow:hidden"><div class="cover">${u.cover ? img(u.cover, "", "Capa de " + u.name) : ""}</div>
-    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${t === "operador" ? opChips({ ...u, classes: d.classes || u.classes }, V.tlDe.length > 0) : typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${t === "operador" ? opChips({ ...u, classes: d.classes || u.classes }, V.tlDe.length > 0) + myFns.map(f => `<span class="chip fn">${esc(f.titulo)}${people[f.team] ? ` · ${esc(people[f.team].name)}` : ""}</span>`).join("") : typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
@@ -296,6 +301,7 @@ export async function renderProfile(el, id, alive) {
       }
       else if (b.dataset.rm) { if (!await confirmBox(b.dataset.rm.startsWith("membro_") ? "Remover este membro? Se ele for Team Leader, deixa de ser também." : "Remover este vínculo?", "Remover")) return; await removeChancela(b.dataset.rm); }
       else if (b.dataset.br) return giveBrasao(b.dataset.br, people[b.dataset.br], u);
+      else if (b.dataset.fn) return fnMod.assignModal(id, u.name, { id: b.dataset.fn, ...people[b.dataset.fn] }, funcs[b.dataset.fn], () => renderProfile(el, id, alive));
       else return;
       renderProfile(el, id, alive);
     } catch (err) { toast(errMsg(err)); }

@@ -11,7 +11,7 @@ import { ufOptions, UF_NOMES, loadCities } from "../geo.js";
 const openCalendar = () => import("./calendar.js").then(m => m.openCalendar());
 import { mountPosts } from "./feed.js";
 import { DIVS, divOf, isOp, chamadaBtn, openChamada, rankingAssiduidade } from "../presenca.js";
-import { myRoles, canCreate, canManage, teamPicker, teamNote, createAsMember, proposeNewDate, proposalsPanel } from "../eventteam.js";
+import { myRoles, canCreate, canManage, canChamada, teamPicker, teamNote, createAsMember, proposeNewDate, proposalsPanel } from "../eventteam.js";
 
 // Briefing: mapa tático, cronograma, regras e FPS por classe
 // limites de FPS do briefing (as chaves antigas continuam valendo para eventos já criados)
@@ -110,8 +110,8 @@ export async function renderEvents(el, _, alive, one = null) {
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
-        ${chamadaBtn(ev, mine)}
-        ${mine ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
+        ${chamadaBtn(ev, canChamada(ev, roles))}
+        ${canChamada(ev, roles) ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
         ${mine ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Clonar</button>` : ""}
       </div></article>`;

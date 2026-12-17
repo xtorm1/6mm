@@ -118,6 +118,23 @@ service cloud.firestore {
         || (k == 'armeiro' && a == 'armeiro' && b == 'equipe');
     }
     function isTL(team) { return exists(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)) && get(/databases/$(database)/documents/chancelas/$('tl_' + uid() + '_' + team)).data.status == 'accepted'; }
+    // ---------- funções na equipe (atribuídas pela Equipe ou por um Team Leader) ----------
+    // permissões: postar, eventos, propostas, chancelas, chamada, mensagens
+    function fnDoc(t) { return /databases/$(database)/documents/funcoes/$(t + '_' + uid()); }
+    function temPerm(t, p) { return t is string && t != '' && exists(fnDoc(t)) && get(fnDoc(t)).data.perms.get(p, false) == true; }
+    function isMemberOf(u, t) { return exists(/databases/$(database)/documents/chancelas/$('membro_' + u + '_' + t))
+      && get(/databases/$(database)/documents/chancelas/$('membro_' + u + '_' + t)).data.status == 'accepted'; }
+    match /funcoes/{id} {
+      allow read: if true;
+      allow create, update: if active() && (request.resource.data.team == uid() || isTL(request.resource.data.team) || isAdmin())
+        && id == request.resource.data.team + '_' + request.resource.data.user && request.resource.data.user != uid()
+        && isMemberOf(request.resource.data.user, request.resource.data.team)
+        && request.resource.data.keys().hasOnly(['team', 'user', 'titulo', 'perms', 'by', 'ts']) && str(request.resource.data.titulo, 2, 30)
+        && request.resource.data.perms.keys().hasOnly(['postar', 'eventos', 'propostas', 'chancelas', 'chamada', 'mensagens'])
+        && request.resource.data.by == uid() && isNow(request.resource.data.ts);
+      allow delete: if signed() && (resource.data.team == uid() || isTL(resource.data.team) || resource.data.user == uid() || isAdmin());
+    }
+
     match /chancelas/{id} {
       allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && ((request.resource.data.from == uid() && request.resource.data.status == 'pending'
@@ -130,9 +147,9 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/chancelas/$('tl_' + request.resource.data.from + '_' + uid())).data.status == 'accepted'));
       // aprova: a própria Equipe/Associação ou, para novos membros, o Team Leader chancelado da Equipe
       allow update: if active() && onlyKeys(['status', 'acceptedAt']) && request.resource.data.status == 'accepted'
-        && (resource.data.to == uid() || (resource.data.kind == 'membro' && isTL(resource.data.to)));
+        && (resource.data.to == uid() || (resource.data.kind == 'membro' && (isTL(resource.data.to) || temPerm(resource.data.to, 'chancelas'))));
       allow delete: if signed() && (resource.data.from == uid() || resource.data.to == uid() || isAdmin()
-        || (resource.data.kind == 'membro' && isTL(resource.data.to)));
+        || (resource.data.kind == 'membro' && (isTL(resource.data.to) || temPerm(resource.data.to, 'chancelas'))));
     }
 
     // ---------- publicações ----------
@@ -141,26 +158,26 @@ service cloud.firestore {
       allow read: if signed() && (tid == uid() || isTL(tid) || isAdmin());
       allow create: if active() && request.resource.data.by == uid() && isNow(request.resource.data.ts)
         && request.resource.data.keys().hasOnly(['by', 'acao', 'texto', 'ref', 'ts']) && str(request.resource.data.acao, 1, 20)
-        && (tid == uid() || isTL(tid) || isAdmin());
+        && (tid == uid() || isTL(tid) || isAdmin() || exists(fnDoc(tid)));
     }
     match /posts/{id} {
       allow read: if resource.data.visibility == 'public' || (signed() && (resource.data.author == uid() || isAdmin() || mutual(resource.data.author)));
       // a própria pessoa, ou um Team Leader publicando em nome da equipe (by = TL)
       allow create: if active() && verified() && hasProfile()
         && (request.resource.data.author == uid()
-            || (request.resource.data.get('by', '') == uid() && isTL(request.resource.data.author) && request.resource.data.visibility == 'public'
+            || (request.resource.data.get('by', '') == uid() && (isTL(request.resource.data.author) || temPerm(request.resource.data.author, 'postar')) && request.resource.data.visibility == 'public'
                 && request.resource.data.get('event', null) == null))
         && request.resource.data.visibility in ['public', 'private']
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
         && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
       allow update: if active() && (
-        ((resource.data.author == uid() || (resource.data.get('by', '') == uid() && isTL(resource.data.author)))
+        ((resource.data.author == uid() || (resource.data.get('by', '') == uid() && (isTL(resource.data.author) || temPerm(resource.data.author, 'postar'))))
           && onlyKeys(['text', 'visibility', 'media', 'tags', 'kind', 'edited', 'event', 'eventName'])
           && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4)
         || (onlyKeys(['reactions']) && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()]))
         || (onlyKeys(['commentCount']) && (request.resource.data.commentCount == resource.data.commentCount + 1
                                           || request.resource.data.commentCount == resource.data.commentCount - 1)));
-      allow delete: if signed() && (resource.data.author == uid() || isAdmin() || (resource.data.get('by', '') == uid() && isTL(resource.data.author)));
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin() || (resource.data.get('by', '') == uid() && (isTL(resource.data.author) || temPerm(resource.data.author, 'postar'))));
 
       match /comments/{cid} {
         allow read: if signed() || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public';
@@ -206,7 +223,8 @@ service cloud.firestore {
         // ranking vale para jogos a partir de 01/01/2027 (meia-noite de Brasília)
         && ev.start.toMillis() >= 1798772400000;
     }
-    function isOrganizer(e) { return evDoc(e).author == uid() || (evDoc(e).get('team', null) != null && isTeamMgr(evDoc(e).team)); }
+    function isOrganizer(e) { return evDoc(e).author == uid() || (evDoc(e).get('team', null) != null && isTeamMgr(evDoc(e).team))
+      || temPerm(evDoc(e).get('team', evDoc(e).author), 'chamada') || isTL(evDoc(e).author); }
     match /presencas/{id} {
       allow read: if true;
       allow create: if active() && presBase(id) && (
@@ -238,7 +256,7 @@ service cloud.firestore {
       return p.kind == 'novo' && p.team == d.team && p.author == d.author && request.time < p.expira;
     }
     match /propostas/{id} {
-      allow read: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || isAdmin());
+      allow read: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || temPerm(resource.data.team, 'propostas') || isAdmin());
       allow create: if active() && verified() && request.resource.data.author == uid() && myType() == 'operador' && isNow(request.resource.data.ts)
         && request.resource.data.expira is timestamp && request.resource.data.expira.toMillis() <= request.time.toMillis() + 864000000 + 60000
         && get(/databases/$(database)/documents/users/$(request.resource.data.team)).data.type in ['equipe', 'associacao'] && (
@@ -248,7 +266,7 @@ service cloud.firestore {
           // nova data para um evento que ele organiza em nome da equipe
           || (request.resource.data.kind == 'data' && evDoc(request.resource.data.ev).author == uid()
             && evDoc(request.resource.data.ev).team == request.resource.data.team && request.resource.data.start is timestamp));
-      allow delete: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || isAdmin());
+      allow delete: if signed() && (resource.data.author == uid() || isTeamMgr(resource.data.team) || temPerm(resource.data.team, 'propostas') || isAdmin());
     }
 
     match /events/{id} {
@@ -261,15 +279,18 @@ service cloud.firestore {
       allow create: if active() && verified() && str(request.resource.data.name, 2, 120) && request.resource.data.start is timestamp
         && request.resource.data.covers.size() <= 2 && tipoOk() && (
           (request.resource.data.author == uid() && myType() in ['equipe', 'associacao'] && request.resource.data.get('team', null) == null)
-          || (request.resource.data.author == uid() && myType() == 'operador' && isTL(request.resource.data.team))
-          || (isTeamMgr(request.resource.data.get('team', '')) && propOk(id, request.resource.data)));
+          || (request.resource.data.author == uid() && myType() == 'operador' && (isTL(request.resource.data.team) || temPerm(request.resource.data.team, 'eventos')))
+          || ((isTeamMgr(request.resource.data.get('team', '')) || temPerm(request.resource.data.get('team', ''), 'propostas')) && propOk(id, request.resource.data)));
       // organizador edita tudo, menos a data quando o evento é de uma equipe e ele não é TL (aí vira proposta);
       // a Equipe coautora e os TLs dela editam tudo sem pedir permissão
       allow update: if active() && tipoOk() && request.resource.data.author == resource.data.author
         && request.resource.data.get('team', null) == resource.data.get('team', null) && (
           (resource.data.author == uid() && (resource.data.get('team', null) == null || isTeamMgr(resource.data.team)
             || (request.resource.data.start == resource.data.start && request.resource.data.get('end', null) == resource.data.get('end', null))))
-          || (resource.data.get('team', null) != null && isTeamMgr(resource.data.team)));
+          || (resource.data.get('team', null) != null && isTeamMgr(resource.data.team))
+          // função "propostas": aprova nova data (só início/fim)
+          || (resource.data.get('team', null) != null && temPerm(resource.data.team, 'propostas')
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['start', 'end', 'edited'])));
       allow delete: if signed() && (resource.data.author == uid() || isAdmin() || (resource.data.get('team', null) != null && isTeamMgr(resource.data.team)));
       match /rsvps/{u} {
         allow read: if true; // modo visitante: aberto para leitura
@@ -388,7 +409,7 @@ service cloud.firestore {
     // ---------- mensagens diretas ----------
     match /conversations/{cid} {
       // administrador de loja: lê e responde as conversas da loja (campo store = a loja, que é membro da conversa)
-      function convMgr(d) { return d.get('store', '') != '' && d.store in d.members && gestorOk(d.store); }
+      function convMgr(d) { return d.get('store', '') != '' && d.store in d.members && (gestorOk(d.store) || temPerm(d.store, 'mensagens')); }
       function storeOk(d) { return !('store' in d) || d.store in d.members; }
       allow read: if signed() && (uid() in resource.data.members || convMgr(resource.data));
       allow create: if active() && verified() && request.resource.data.members.size() == 2 && uid() in request.resource.data.members

@@ -651,3 +651,8 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .atl{display:grid;gap:8px;max-height:60vh;overflow:auto}
 .atl>div{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;line-height:1.4}
 .atl small{color:var(--mute);font-size:12.5px}
+
+/* funções na equipe */
+.chip.fn{background:#2f5d8a;color:#fff;margin-right:4px}
+.perms{display:grid;gap:6px}
+.perms .terms{margin:0}
