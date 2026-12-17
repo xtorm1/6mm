@@ -181,6 +181,12 @@ document.addEventListener("focusin", e => {
 export function enterApp(me) {
   S.me = me;
   try { localStorage.setItem("6mm:volta", "1"); } catch { }
+  // instalar na tela inicial: conta visitas (faixa no Feed) e, logo após o cadastro, o passo "Instale o app"
+  import("./install.js").then(m => {
+    m.countVisit();
+    let novo = false; try { novo = localStorage.getItem("6mm:novo") === "1"; localStorage.removeItem("6mm:novo"); } catch { }
+    if (novo) setTimeout(() => m.welcomeInstall(S.me?.name), 1500);
+  }).catch(() => { });
   if (S.admin) refreshHome().catch(() => { });
   vespera().catch(() => { });
   if (!S.me.handle) autoHandle().catch(() => { });

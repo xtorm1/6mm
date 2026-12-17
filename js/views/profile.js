@@ -56,7 +56,7 @@ export async function renderProfile(el, id, alive) {
     btns.push(`<button class="ghost danger" data-act="logout">Sair do perfil</button>`);
     btns.push(`<button class="ghost" data-act="invite">📣 Convidar amigos</button>`);
     if (S.admin) btns.push(`<a class="ghost" href="#admin" style="display:inline-grid;place-items:center;text-decoration:none">Painel do Admin</a>`);
-    if (!matchMedia("(display-mode: standalone)").matches && (globalThis.__installEvt || /iphone|ipad/i.test(navigator.userAgent))) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
+    if (!matchMedia("(display-mode: standalone)").matches && navigator.standalone !== true) btns.push(`<button class="ghost" data-act="install">📲 Instalar o app</button>`);
   } else {
     btns.push({
       none: `<button class="pri" data-act="follow">Seguir</button>`,
@@ -254,9 +254,7 @@ export async function renderProfile(el, id, alive) {
       }
       else if (a === "verify") { await setDoc(doc(db, "users", id), { verified: !u.verified }, { merge: true }); forgetUser(id); toast(u.verified ? "Selo removido." : "Perfil verificado!"); }
       else if (a === "install") {
-        const ev = globalThis.__installEvt;
-        if (ev) { ev.prompt(); await ev.userChoice.catch(() => { }); globalThis.__installEvt = null; b.remove(); }
-        else modal("Instalar o 6mm", `<p>No iPhone: toque em <b>Compartilhar</b> (o quadrado com a seta) no Safari e depois em <b>Adicionar à Tela de Início</b>.</p><div class="row"><button class="pri" data-close>Entendi</button></div>`);
+        import("../install.js").then(m => m.installFlow());
         return;
       }
       else if (a === "logout") { if (await confirmBox("Deseja mesmo sair do seu perfil? Para voltar, é só entrar de novo.", "Sair")) { history.replaceState(null, "", "#entrar"); await signOut(auth); } return; }

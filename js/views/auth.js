@@ -215,6 +215,7 @@ export function renderOnboarding(el, ok = false) {
       batch.set(doc(db, "details", me), details);
       await batch.commit();
       if (inv) { notify(inv, "convite", me, card.name); try { localStorage.removeItem("6mm:convite"); } catch { } }
+      try { localStorage.setItem("6mm:novo", "1"); } catch { } // mostra o passo "Instale o app" ao entrar
       const s = await getDoc(doc(db, "users", me));
       enterApp({ id: me, ...s.data() });
     } catch (err) { toast(errMsg(err)); b.disabled = false; b.textContent = "Criar perfil"; }
