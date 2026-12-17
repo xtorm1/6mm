@@ -326,7 +326,7 @@ service cloud.firestore {
     function gestorOk(s) { return exists(/databases/$(database)/documents/gestores/$(s + '_' + uid())) && get(/databases/$(database)/documents/gestores/$(s + '_' + uid())).data.status == 'accepted'; }
     function isStoreMgr(s) { return s is string && (s == uid() || gestorOk(s)); }
     match /gestores/{id} {
-      allow read: if signed() && (resource.data.store == uid() || resource.data.user == uid() || isAdmin() || gestorOk(resource.data.store));
+      allow read: if signed();
       // a loja convida um operador; o operador aceita
       allow create: if active() && request.resource.data.store == uid() && myType() in ['lojista', 'armeiro'] && request.resource.data.status == 'pending'
         && id == uid() + '_' + request.resource.data.user && request.resource.data.by == uid() && isNow(request.resource.data.ts)
@@ -352,15 +352,22 @@ service cloud.firestore {
 
     // ---------- mensagens diretas ----------
     match /conversations/{cid} {
-      allow read: if signed() && uid() in resource.data.members;
+      // administrador de loja: lê e responde as conversas da loja (campo store = a loja, que é membro da conversa)
+      function convMgr(d) { return d.get('store', '') != '' && d.store in d.members && gestorOk(d.store); }
+      function storeOk(d) { return !('store' in d) || d.store in d.members; }
+      allow read: if signed() && (uid() in resource.data.members || convMgr(resource.data));
       allow create: if active() && verified() && request.resource.data.members.size() == 2 && uid() in request.resource.data.members
-        && cid == request.resource.data.members[0] + '_' + request.resource.data.members[1];
-      allow update: if active() && uid() in resource.data.members && request.resource.data.members == resource.data.members;
+        && cid == request.resource.data.members[0] + '_' + request.resource.data.members[1] && storeOk(request.resource.data);
+      allow update: if active() && (uid() in resource.data.members || convMgr(resource.data)) && request.resource.data.members == resource.data.members
+        && storeOk(request.resource.data);
       match /messages/{m} {
-        allow read: if signed() && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
-        allow create: if active() && verified() && request.resource.data.from == uid() && str(request.resource.data.text, 1, 2000)
-          && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members;
-        allow delete: if signed() && resource.data.from == uid();
+        allow read: if signed() && (uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members
+          || convMgr(get(/databases/$(database)/documents/conversations/$(cid)).data));
+        allow create: if active() && verified() && str(request.resource.data.text, 1, 2000) && (
+          (request.resource.data.from == uid() && uid() in get(/databases/$(database)/documents/conversations/$(cid)).data.members)
+          || (convMgr(get(/databases/$(database)/documents/conversations/$(cid)).data)
+              && request.resource.data.from == get(/databases/$(database)/documents/conversations/$(cid)).data.store && request.resource.data.by == uid()));
+        allow delete: if signed() && (resource.data.from == uid() || resource.data.get('by', '') == uid());
       }
     }
 
@@ -371,7 +378,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok', 'dmloja', 'dmpela']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }
