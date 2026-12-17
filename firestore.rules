@@ -138,17 +138,22 @@ service cloud.firestore {
     // ---------- publicações ----------
     match /posts/{id} {
       allow read: if resource.data.visibility == 'public' || (signed() && (resource.data.author == uid() || isAdmin() || mutual(resource.data.author)));
-      allow create: if active() && verified() && hasProfile() && request.resource.data.author == uid()
+      // a própria pessoa, ou um Team Leader publicando em nome da equipe (by = TL)
+      allow create: if active() && verified() && hasProfile()
+        && (request.resource.data.author == uid()
+            || (request.resource.data.get('by', '') == uid() && isTL(request.resource.data.author) && request.resource.data.visibility == 'public'
+                && request.resource.data.get('event', null) == null))
         && request.resource.data.visibility in ['public', 'private']
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
         && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
       allow update: if active() && (
-        (resource.data.author == uid() && onlyKeys(['text', 'visibility', 'media', 'tags', 'kind', 'edited', 'event', 'eventName'])
+        ((resource.data.author == uid() || (resource.data.get('by', '') == uid() && isTL(resource.data.author)))
+          && onlyKeys(['text', 'visibility', 'media', 'tags', 'kind', 'edited', 'event', 'eventName'])
           && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4)
         || (onlyKeys(['reactions']) && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([uid()]))
         || (onlyKeys(['commentCount']) && (request.resource.data.commentCount == resource.data.commentCount + 1
                                           || request.resource.data.commentCount == resource.data.commentCount - 1)));
-      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+      allow delete: if signed() && (resource.data.author == uid() || isAdmin() || (resource.data.get('by', '') == uid() && isTL(resource.data.author)));
 
       match /comments/{cid} {
         allow read: if signed() || get(/databases/$(database)/documents/posts/$(id)).data.visibility == 'public';

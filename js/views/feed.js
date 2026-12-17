@@ -27,7 +27,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
   const pics = list => !list?.length ? "" : list.length === 1 ? `<div class="pics n1"><div class="one">${img(list[0], "", "Foto da publicação")}</div></div>`
     : `<div class="pics n${Math.min(list.length, 4)}">${list.slice(0, 4).map(m => img(m, "", "Foto da publicação")).join("")}</div>`;
   function card(p) {
-    const u = users[p.author], mine = p.author === me();
+    const u = users[p.author], mine = p.author === me() || (!!p.by && p.by === me()); // TL que publicou em nome da equipe também edita/apaga
     const rx = p.reactions || {}, my = rx[me()], cnt = {};
     Object.values(rx).forEach(e => { if (EMO.includes(e)) cnt[e] = (cnt[e] || 0) + 1; });
     const sh = p.shareOf?.id ? shared.get(p.shareOf.id) : null;
@@ -117,7 +117,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         if (!await confirmBox("Apagar esta publicação?", "Apagar")) return;
         const p = find(d.delpost);
         await deleteDoc(doc(db, "posts", d.delpost));
-        if (p?.author === me() || S.admin) dropMedia(p?.media);
+        if (p?.author === me() || p?.by === me() || S.admin) dropMedia(p?.media);
         if (p?.event && p.author === me()) import("../presenca.js").then(m => m.dropPostCredit(p.event, p.id)).catch(() => { });
         posts = posts.filter(x => x.id !== d.delpost); onRemove?.(d.delpost); draw(); toast("Publicação apagada.");
         return;
@@ -180,7 +180,7 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   for (const f of files.slice(0, 4)) media.push(await saveMedia(f, S.user.uid));
   const ref = doc(collection(db, "posts"));
   // admin publicando em nome de uma Equipe/Associação (extra.como = {id, type})
-  const como = S.admin && extra.como?.id && extra.como.id !== S.user.uid ? extra.como : null;
+  const como = extra.como?.id && extra.como.id !== S.user.uid ? extra.como : null; // admin ou Team Leader (conferido nas regras)
   await setDoc(ref, {
     author: como ? como.id : S.user.uid, authorType: como ? como.type : S.me.type, ...(como ? { by: S.user.uid } : {}),
     text: text.slice(0, 3000), media, shareOf: shareOf || null,
@@ -477,10 +477,12 @@ export async function renderFeed(el, _, alive) {
     comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
     comp.ev.hidden = false;
   }).catch(() => { });
-  // admin: "Publicar como" (ele mesmo ou uma Equipe/Associação), sem trocar de perfil
+  // admin e Team Leaders: "Publicar como" (a própria pessoa ou a equipe), sem trocar de perfil
   let comoList = [];
-  if (S.admin) getDocs(query(collection(db, "users"), where("type", "in", ["equipe", "associacao"]), limit(300))).then(q => {
-    comoList = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  // Team Leader: só as equipes em que é TL; admin: todas as Equipes/Associações
+  (S.admin ? getDocs(query(collection(db, "users"), where("type", "in", ["equipe", "associacao"]), limit(300))).then(q => q.docs.map(d => ({ id: d.id, ...d.data() })))
+    : S.me?.type === "operador" ? import("../eventteam.js").then(m => m.myRoles()).then(r => [...r.tl].map(t => ({ id: t, ...r.teams[t] }))) : Promise.resolve([])).then(list => {
+    comoList = list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (!comoList.length || !alive()) return;
     $("#comoh", el).innerHTML = `${avatar(S.me)}<label style="flex:1;margin:0">Publicar como<select name="como" aria-label="Publicar como"><option value="">${esc(S.me.name)} (você)</option>${comoList.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>`;
     comp.como.onchange = () => { const t = comoList.find(x => x.id === comp.como.value); $("#comoh", el).querySelector(".av")?.replaceWith(document.createRange().createContextualFragment(avatar(t || S.me))); comp.ev.disabled = !!t; };
