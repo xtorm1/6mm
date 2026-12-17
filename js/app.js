@@ -3,7 +3,7 @@ import {
   configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, getDocs, updateDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
 } from "./fb.js";
 import { S } from "./state.js";
-import { $, esc, errMsg, hydrate, toast, modal } from "./ui.js";
+import { $, esc, errMsg, hydrate, toast, modal, forgetUser } from "./ui.js";
 import { renderLogin, renderOnboarding, renderEditProfile } from "./views/auth.js";
 import { renderFeed, renderPost } from "./views/feed.js";
 import { renderProfile } from "./views/profile.js";
@@ -195,6 +195,8 @@ export function enterApp(me) {
   // "Team Leader" no cartão do perfil: confere a chancela e atualiza (entra ou sai)
   if (S.me.type === "operador") getDocs(query(collection(db, "chancelas"), where("from", "==", S.user.uid), where("kind", "==", "tl"), where("status", "==", "accepted"), limit(1)))
     .then(q => { const t = q.docs[0]?.data().to || ""; if (t !== (S.me.tlDe || "")) { updateDoc(doc(db, "users", S.user.uid), { tlDe: t }).catch(() => { }); S.me.tlDe = t; } }).catch(() => { });
+  // admin: copia uma vez as classes e o "Team Leader" de todos os operadores para o cartão do perfil
+  if (S.admin) { let feito = null; try { feito = localStorage.getItem("6mm:bf-classes"); } catch { } if (!feito) setTimeout(() => backfillCards().catch(() => { }), 3000); }
   // presença em jogos confirmados cujo prazo de chamada já passou
   if (S.me.type === "operador") setTimeout(() => import("./presenca.js").then(m => m.autoCredit()).catch(() => { }), 4000);
   drawVerify();
@@ -296,4 +298,20 @@ if (!configured) {
       $("#out").onclick = () => signOut(auth);
     }
   });
+}
+
+async function backfillCards() {
+  const us = await getDocs(query(collection(db, "users"), where("type", "==", "operador"), limit(2000)));
+  const tls = await getDocs(query(collection(db, "chancelas"), where("kind", "==", "tl"), where("status", "==", "accepted"), limit(2000)));
+  const tlOf = {}; tls.docs.forEach(d => { const c = d.data(); if (!tlOf[c.from]) tlOf[c.from] = c.to; });
+  const ups = [];
+  for (const d of us.docs) {
+    const u = d.data(), up = {};
+    if (!u.classes?.length) { const x = await getDoc(doc(db, "details", d.id)).catch(() => null); const c = x?.data()?.classes; if (c?.length) up.classes = c; }
+    if ((tlOf[d.id] || "") !== (u.tlDe || "")) up.tlDe = tlOf[d.id] || "";
+    if (Object.keys(up).length) ups.push([d.id, up]);
+  }
+  for (let i = 0; i < ups.length; i += 400) { const b = writeBatch(db); ups.slice(i, i + 400).forEach(([id, up]) => b.update(doc(db, "users", id), up)); await b.commit(); }
+  try { localStorage.setItem("6mm:bf-classes", "1"); } catch { }
+  if (ups.length) { ups.forEach(([id]) => forgetUser(id)); toast(`Classes e Team Leaders atualizados em ${ups.length} perfis.`); }
 }
