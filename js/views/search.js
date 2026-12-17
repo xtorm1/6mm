@@ -16,7 +16,7 @@ export async function renderSearch(el, _, alive) {
   const col = collection(db, "users");
   const PAGE = 30; let pager = null, base = null, io = null;
   // cidade na mesma linha do tipo/classes (o @ fica no perfil, para economizar espaço)
-  const item = u => `<div class="sres">${userLink(u, { after: `${u.city ? `<small class="ucity">📍 ${esc(u.city)}</small>` : ""}${u.id === S.user.uid ? '<small class="chip o">você</small>' : ""}` })}</div>`;
+  const item = u => `<div class="sres">${userLink(u, { badge: u.id === S.user.uid ? '<small class="chip o eu">você</small>' : "", after: u.city ? `<small class="ucity">📍 ${esc(u.city)}</small>` : "" })}</div>`;
   const filt = docs => {
     let list = docs.map(d => ({ id: d.id, ...d.data() }));
     if (tf === "armeiro") list = list.filter(u => u.type === "armeiro" || u.armeiro);

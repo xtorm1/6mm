@@ -216,7 +216,7 @@ export const opChips = (u, tl = false) => {
   const c = (tl || u.tlDe ? '<span class="chip tlc">Team Leader</span>' : "") + (u.classes || []).map(x => `<span class="chip cls">${esc(x)}</span>`).join("");
   return c || typeChip(u.type);
 };
-export const userLink = (u, opts = {}) => `<a class="ulink" href="#perfil/${esc(u?.id || "")}">${avatar(u)}<span><b>${esc(displayName(u))}${u?.verified ? " " + VERIF : ""}</b>${opChips(u, opts.tl)}${u?.type === "equipe" && u?.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${opts.after || ""}</span></a>`;
+export const userLink = (u, opts = {}) => `<a class="ulink" href="#perfil/${esc(u?.id || "")}">${avatar(u)}<span><b>${esc(displayName(u))}${u?.verified ? " " + VERIF : ""}${opts.badge || ""}</b>${opChips(u, opts.tl)}${u?.type === "equipe" && u?.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${opts.after || ""}</span></a>`;
 
 // links de vídeo (YouTube) → embed seguro
 export function ytId(url) {
