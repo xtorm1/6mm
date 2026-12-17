@@ -166,7 +166,7 @@ export async function renderProfile(el, id, alive) {
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}
-    <div class="stats"><span><b>${nFollow ?? "–"}</b> seguidores</span><span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
+    <div class="stats">${full && nFollow ? `<button class="statbtn" data-act="followers" aria-label="Ver seguidores"><b>${nFollow}</b> seguidores ›</button>` : `<span><b>${nFollow ?? "–"}</b> seguidores</span>`}<span><b>${nPosts ?? "–"}</b> publicações</span>${t === "equipe" ? `<span><b>${V.membros.length}</b> membros</span>` : ""}${u.evCount ? `<span><b>${u.evCount}</b> eventos</span>` : ""}</div>
     <div class="row" style="justify-content:flex-start">${btns.join("")}</div>${["equipe", "associacao", "lojista"].includes(t) && !u.uf && (id === S.user.uid || S.admin) ? `<p class="meta" style="background:#fff3e6;color:#7a3b00;padding:8px 10px;border-radius:8px;margin:10px 0 0">Falta escolher o <b>estado e a cidade</b> (padrão do app). <a href="#editar/${esc(id)}">Atualizar agora</a></p>` : ""}</div></div>${progress}${body}`;
 
   // arte do convite: gerada em segundo plano para o toque em "Convidar amigos" já sair com a imagem
@@ -190,6 +190,7 @@ export async function renderProfile(el, id, alive) {
     const b = e.target.closest("button"); if (!b) return;
     const a = b.dataset.act;
     try {
+      if (a === "followers") { if (full) followersModal(id, u); return; }
       if (a === "follow") {
         if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }
         else { await requestFollow(id); toast("Pedido enviado. Quando aceito, vocês passam a se seguir."); }
@@ -322,4 +323,32 @@ function giveBrasao(to, member, team) {
       } catch (err) { toast(errMsg(err)); }
     };
   });
+}
+
+// lista de seguidores (só para quem se segue com o perfil, o próprio dono e o admin); os que também seguem você (em comum) aparecem primeiro e marcados
+async function followersModal(id, u) {
+  const me = S.user?.uid;
+  const close = modal(`Seguidores de ${u.name}`, `<p class="meta" id="fcm" style="margin:0 0 8px">Carregando…</p><input id="fq" placeholder="Buscar pelo nome" autocomplete="off" hidden><div class="people flist" id="fl"></div>`, async b => {
+    try {
+      const [fs, mine] = await Promise.all([
+        getDocs(query(collection(db, "follows"), where("b", "==", id), limit(400))),
+        me && me !== id ? getDocs(query(collection(db, "follows"), where("a", "==", me), limit(1000))).then(x => new Set(x.docs.map(d => d.data().b))).catch(() => new Set()) : Promise.resolve(new Set())
+      ]);
+      const ids = fs.docs.map(d => d.data().a), us = await getUsers(ids);
+      const rows = ids.filter(i => us[i]).map(i => ({ i, u: us[i], c: mine.has(i), eu: i === me }))
+        .sort((x, y) => (y.eu - x.eu) || (y.c - x.c) || String(x.u.name).localeCompare(String(y.u.name), "pt-BR"));
+      const nc = rows.filter(r => r.c).length;
+      b.querySelector("#fcm").innerHTML = me && me !== id
+        ? (nc ? `<b>${nc}</b> seguidor${nc === 1 ? "" : "es"} em comum com você${nc ? ` (aparece${nc === 1 ? "" : "m"} primeiro)` : ""}.` : "Nenhum seguidor em comum com você.")
+        : `${rows.length} seguidor${rows.length === 1 ? "" : "es"}.`;
+      const draw = (f = "") => {
+        const v = f ? rows.filter(r => String(r.u.name).toLowerCase().includes(f) || String(r.u.handle || "").includes(f)) : rows;
+        b.querySelector("#fl").innerHTML = v.map(r => `<div class="${r.c ? "comum" : ""}">${userLink({ id: r.i, ...r.u })}${r.eu ? '<span class="chip">você</span>' : r.c ? '<span class="chip comum">🤝 em comum</span>' : ""}</div>`).join("") || '<p class="meta">Ninguém encontrado.</p>';
+      };
+      draw();
+      const q = b.querySelector("#fq");
+      if (rows.length > 12) { q.hidden = false; q.oninput = () => draw(q.value.trim().toLowerCase().replace(/^@/, "")); }
+    } catch (e) { b.querySelector("#fcm").textContent = errMsg(e); }
+  });
+  return close;
 }
