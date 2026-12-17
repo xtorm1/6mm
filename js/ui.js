@@ -223,7 +223,21 @@ export function ytId(url) {
   const m = String(url || "").match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
   return m ? m[1] : "";
 }
-export const ytEmbed = url => { const id = ytId(url); return id ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="Vídeo" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ""; };
+// vídeo do YouTube "leve": mostra só a miniatura com ▶; o player só carrega quando a pessoa toca (economiza dados)
+export const ytEmbed = url => {
+  const id = ytId(url); if (!id) return "";
+  const short = /\/shorts\//.test(String(url));
+  return `<div class="video ytlite${short ? " short" : ""}" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"><button type="button" class="ytplay" data-yt="${id}" aria-label="Assistir vídeo"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.6 8.6 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.6 8.6 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.6 8.6 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#f00"/><path d="M27 34V14l18 10z" fill="#fff"/></svg></button></div>`;
+};
+// primeiro link do YouTube num texto (posts): vira o vídeo dentro do 6mm
+export const ytFromText = t => { const m = String(t || "").match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}\S*/); return m ? ytEmbed(m[0]) : ""; };
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-yt]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = b.closest(".ytlite");
+  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&playsinline=1&rel=0" title="Vídeo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  box.style.backgroundImage = ""; box.classList.add("on");
+}, true);
 export const mapsUrl = addr => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr || "");
 
 // ---------- compartilhar (menu do celular; sem ele, abre o WhatsApp) ----------

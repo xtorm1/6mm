@@ -4,7 +4,7 @@ import {
   serverTimestamp, writeBatch, deleteField, increment, startAfter, Timestamp, arrayUnion
 } from "../fb.js";
 import { S, track } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange, ytFromText } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } from "../mention.js";
 
@@ -40,8 +40,9 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
         ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
       ${KIND_LABEL[p.kind] || p.event ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
       ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
+      ${ytFromText(p.text)}
       ${pics(p.media)}
-      ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
+      ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${ytFromText(sh.text)}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
       <div class="acts">
         <button data-pick="${esc(p.id)}" class="${my ? "on" : ""}" aria-expanded="${pick === p.id}">${my ? `<span class="emo">${my}</span> Reagiu` : "Reagir"}</button>
         <button data-cm="${esc(p.id)}">Comentar${total ? " · " + total : ""}</button>

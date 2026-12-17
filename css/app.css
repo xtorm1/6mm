@@ -620,3 +620,11 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .adstl .adi{font-size:22px;line-height:1}
 .adstl span:last-child{display:grid}.adstl b{font-size:20px}
 .adstl small{color:var(--mute);font-size:13px}
+
+/* vídeo do YouTube leve: miniatura + ▶ até tocar */
+.ytlite{background:#000 center/cover no-repeat}
+.ytlite .ytplay{all:unset;position:absolute;inset:0;display:grid;place-items:center;cursor:pointer}
+.ytlite .ytplay svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.5));transition:transform .15s}
+.ytlite .ytplay:hover svg,.ytlite .ytplay:focus-visible svg{transform:scale(1.08)}
+.ytlite.short{padding-top:0;aspect-ratio:9/16;max-height:70vh;width:min(100%,calc(70vh * 9 / 16));margin-inline:auto}
+.ytlite.short iframe{position:absolute;inset:0}
