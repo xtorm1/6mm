@@ -179,14 +179,17 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   const media = [];
   for (const f of files.slice(0, 4)) media.push(await saveMedia(f, S.user.uid));
   const ref = doc(collection(db, "posts"));
+  // admin publicando em nome de uma Equipe/Associação (extra.como = {id, type})
+  const como = S.admin && extra.como?.id && extra.como.id !== S.user.uid ? extra.como : null;
   await setDoc(ref, {
-    author: S.user.uid, authorType: S.me.type, text: text.slice(0, 3000), media, shareOf: shareOf || null,
-    visibility: S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
+    author: como ? como.id : S.user.uid, authorType: como ? como.type : S.me.type, ...(como ? { by: S.user.uid } : {}),
+    text: text.slice(0, 3000), media, shareOf: shareOf || null,
+    visibility: !como && S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
     ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
   // publicação marcando um jogo: vale como presença no ranking (do dia do jogo até 10 dias depois)
-  if (extra.event) import("../presenca.js").then(m => m.creditByPost(extra.event, ref.id)).catch(() => { });
+  if (extra.event && !como) import("../presenca.js").then(m => m.creditByPost(extra.event, ref.id)).catch(() => { });
   return ref.id;
 }
 
@@ -381,7 +384,7 @@ export async function renderFeed(el, _, alive) {
     <div id="nextev"></div>
     <div id="top5"></div>
     <form class="card" id="comp">
-      <div class="ch">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
+      <div class="ch" id="comoh">${avatar(S.me)}<b>${esc(S.me.name)}</b></div>
       <textarea name="t" data-mention rows="3" maxlength="3000" placeholder="Conte como foi o jogo, mostre seu equipamento… Use @ para marcar alguém." aria-label="Nova publicação"></textarea>
       <div class="row" style="justify-content:space-between;align-items:center">
         <select name="k" aria-label="Tipo de publicação" style="width:auto;flex:1;min-width:130px"><option value="">Publicação</option>${Object.entries(KINDS_POST).map(([k, [i, l]]) => `<option value="${k}">${i} ${l}</option>`).join("")}</select>
@@ -474,6 +477,14 @@ export async function renderFeed(el, _, alive) {
     comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
     comp.ev.hidden = false;
   }).catch(() => { });
+  // admin: "Publicar como" (ele mesmo ou uma Equipe/Associação), sem trocar de perfil
+  let comoList = [];
+  if (S.admin) getDocs(query(collection(db, "users"), where("type", "in", ["equipe", "associacao"]), limit(300))).then(q => {
+    comoList = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    if (!comoList.length || !alive()) return;
+    $("#comoh", el).innerHTML = `${avatar(S.me)}<label style="flex:1;margin:0">Publicar como<select name="como" aria-label="Publicar como"><option value="">${esc(S.me.name)} (você)</option>${comoList.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>`;
+    comp.como.onchange = () => { const t = comoList.find(x => x.id === comp.como.value); $("#comoh", el).querySelector(".av")?.replaceWith(document.createRange().createContextualFragment(avatar(t || S.me))); comp.ev.disabled = !!t; };
+  }).catch(() => { });
   comp.f.onchange = () => { $("#nf", el).textContent = comp.f.files.length ? `${Math.min(4, comp.f.files.length)} foto(s)` : ""; };
   comp.onsubmit = async e => {
     e.preventDefault();
@@ -483,11 +494,12 @@ export async function renderFeed(el, _, alive) {
     const b = comp.querySelector(".pri"); b.disabled = true; b.textContent = "Publicando…";
     try {
       const evOpt = comp.ev.selectedOptions[0];
-      const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "" });
+      const como = comoList.find(x => x.id === comp.como?.value);
+      const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "", como: como ? { id: como.id, type: como.type } : null });
       tagged.forEach(i => notify(i, "mention_post", id, text));
-      comp.reset(); $("#nf", el).textContent = "";
+      comp.reset(); comp.como?.onchange?.(); $("#nf", el).textContent = "";
       if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }
-      toast("Publicado!");
+      toast(como ? `Publicado em nome de ${como.name}!` : "Publicado!");
     } catch (err) { toast(errMsg(err)); }
     b.disabled = false; b.textContent = "Publicar";
   };
