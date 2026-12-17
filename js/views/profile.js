@@ -154,6 +154,7 @@ export async function renderProfile(el, id, alive) {
     body = `<h3 class="sub">Insígnias e conquistas</h3>${ev || br || auto ? `<div class="medals">${ev}${br}${auto}</div>` : '<p class="meta">Nenhuma medalha ainda.</p>'}` + body;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">⭐ Avaliações</h3><div id="revs"><p class="meta">Carregando…</p></div>`;
     if (t === "lojista" || t === "armeiro" || u.armeiro) body += `<h3 class="sub">Produtos</h3><div class="grid" id="uprods"><p class="meta">Carregando…</p></div>`;
+    if ((t === "lojista" || t === "armeiro") && S.user) body += `<div id="gestores"></div>`;
     body += `<h3 class="sub">Publicações</h3><div class="col" id="uposts"><p class="meta">Carregando…</p></div>`;
   }
 
@@ -173,6 +174,7 @@ export async function renderProfile(el, id, alive) {
   if (mine && navigator.canShare) setTimeout(() => import("../story.js").then(m => m.makeStory("convite", { user: { id, ...u } }))
     .then(bl => { if (bl) inviteFile = new File([bl], "convite-6mm.jpg", { type: "image/jpeg" }); }).catch(() => { }), 1200);
   if (canSee) {
+    if ($("#gestores", el)) import("../stores.js").then(m => m.storeAdminsBox($("#gestores", el), { id, ...u })).catch(() => { });
     if ($("#assid", el)) import("../presenca.js").then(m => m.assiduidade(id, mine)).then(h => { const b = $("#assid", el); if (b) b.innerHTML = h; }).catch(() => { const b = $("#assid", el); if (b) b.innerHTML = '<p class="meta">Não foi possível carregar.</p>'; });
     if ($("#gear", el)) import("./gear.js").then(m => m.mountLoadout($("#gear", el), id, mine)).catch(() => { });
     if ($("#revs", el)) import("./gear.js").then(m => m.mountReviews($("#revs", el), id, u)).catch(() => { });

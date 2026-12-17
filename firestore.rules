@@ -322,13 +322,27 @@ service cloud.firestore {
     }
 
     // ---------- lojistas e armeiros ----------
+    // ---------- lojas/armeiros administrados por operadores ----------
+    function gestorOk(s) { return exists(/databases/$(database)/documents/gestores/$(s + '_' + uid())) && get(/databases/$(database)/documents/gestores/$(s + '_' + uid())).data.status == 'accepted'; }
+    function isStoreMgr(s) { return s is string && (s == uid() || gestorOk(s)); }
+    match /gestores/{id} {
+      allow read: if signed() && (resource.data.store == uid() || resource.data.user == uid() || isAdmin() || gestorOk(resource.data.store));
+      // a loja convida um operador; o operador aceita
+      allow create: if active() && request.resource.data.store == uid() && myType() in ['lojista', 'armeiro'] && request.resource.data.status == 'pending'
+        && id == uid() + '_' + request.resource.data.user && request.resource.data.by == uid() && isNow(request.resource.data.ts)
+        && get(/databases/$(database)/documents/users/$(request.resource.data.user)).data.type == 'operador';
+      allow update: if active() && resource.data.user == uid() && onlyKeys(['status', 'acceptedAt']) && request.resource.data.status == 'accepted';
+      allow delete: if signed() && (resource.data.store == uid() || resource.data.user == uid() || isAdmin());
+    }
     match /products/{id} {
       allow read: if true; // modo visitante: aberto para leitura
-      allow create: if active() && verified() && request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp())
+      // a própria loja/armeiro, ou um operador administrador anunciando em nome dela
+      allow create: if active() && verified() && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4 && (
+        (request.resource.data.author == uid() && (myType() in ['lojista', 'armeiro'] || isArmeiroOp()))
+        || (gestorOk(request.resource.data.author) && get(/databases/$(database)/documents/users/$(request.resource.data.author)).data.type in ['lojista', 'armeiro']));
+      allow update: if active() && isStoreMgr(resource.data.author) && request.resource.data.author == resource.data.author
         && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
-      allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid()
-        && str(request.resource.data.title, 1, 120) && request.resource.data.media.size() <= 4;
-      allow delete: if signed() && (resource.data.author == uid() || isAdmin());
+      allow delete: if signed() && (isStoreMgr(resource.data.author) || isAdmin());
     }
     match /favorites/{id} {
       allow read: if signed();
@@ -357,7 +371,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }
