@@ -113,7 +113,7 @@ export function recruiterMedal(n) {
   const t = n > 200 ? "ouro" : n > 50 ? "prata" : "bronze";
   return medal("recruta", TIER[t][1], `Recrutador · ${n} convidado${n === 1 ? "" : "s"}`, TIER[t][0]);
 }
-// Organizador de Eventos: jogos já realizados que o operador organizou (Operação ou Jogo Aberto)
+// Organizador de Eventos: jogos já realizados que o operador organizou, ou que a Equipe/Associação publicou ou chancelou
 // bronze 1–10, prata 11–30, ouro acima de 30 (só a do nível atual); tocar abre a lista de eventos
 export function organizerMedal(n) {
   if (!n) return "";

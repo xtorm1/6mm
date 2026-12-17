@@ -29,7 +29,10 @@ export async function renderProfile(el, id, alive) {
     countOf(query(collection(db, "users"), where("invitedBy", "==", id))).catch(() => 0)
   ]);
   // eventos organizados pelo operador (para a medalha de Organizador e a lista ao tocar nela)
-  const orgEvs = u.type === "operador" ? await getDocs(query(collection(db, "events"), where("author", "==", id), limit(500))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => []) : [];
+  // operador: os que organizou; Equipe/Associação: os que publicou e os que chancelou como coautora
+  const evQ = w => getDocs(query(collection(db, "events"), w, limit(500))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => []);
+  const orgEvs = ["operador", "equipe", "associacao"].includes(u.type)
+    ? [...new Map((await Promise.all([evQ(where("author", "==", id)), u.type !== "operador" ? evQ(where("team", "==", id)) : []])).flat().map(e => [e.id, e])).values()] : [];
   const orgFeitos = orgEvs.filter(e => (e.start?.toMillis?.() || 0) < Date.now()).length;
   if (!alive()) return;
 
@@ -380,6 +383,6 @@ async function orgList(u, evs) {
   const teams = await getUsers([...new Set(evs.map(e => e.team).filter(Boolean))]);
   const now = Date.now(), l = [...evs].sort((a, b) => (b.start?.toMillis?.() || 0) - (a.start?.toMillis?.() || 0));
   const feitos = l.filter(e => e.start.toMillis() < now).length;
-  modal(`Eventos organizados · ${u.callsign || u.name}`, `<p class="meta" style="margin:0 0 8px"><b>${feitos}</b> realizado${feitos === 1 ? "" : "s"} (contam para a medalha)${l.length > feitos ? ` · ${l.length - feitos} agendado${l.length - feitos === 1 ? "" : "s"}` : ""}.</p>
-    <div class="orgl">${l.map(e => `<a href="#evento/${esc(e.id)}"><b>${esc(e.name)}</b><small>${DIVS[divOf(e)]} · ${e.start.toDate().toLocaleDateString("pt-BR")}${e.team && teams[e.team] ? ` · em nome de ${esc(teams[e.team].name)}` : ""}${e.start.toMillis() >= now ? ' · <span class="chip o">agendado</span>' : ""}</small></a>`).join("") || '<p class="meta">Nenhum evento.</p>'}</div>`);
+  modal(`Eventos ${u.type === "operador" ? "organizados" : "da equipe"} · ${u.callsign || u.name}`, `<p class="meta" style="margin:0 0 8px"><b>${feitos}</b> realizado${feitos === 1 ? "" : "s"} (contam para a medalha)${l.length > feitos ? ` · ${l.length - feitos} agendado${l.length - feitos === 1 ? "" : "s"}` : ""}.</p>
+    <div class="orgl">${l.map(e => `<a href="#evento/${esc(e.id)}"><b>${esc(e.name)}</b><small>${DIVS[divOf(e)]} · ${e.start.toDate().toLocaleDateString("pt-BR")}${e.team && teams[e.team] && e.team !== u.id ? ` · em nome de ${esc(teams[e.team].name)}` : ""}${e.start.toMillis() >= now ? ' · <span class="chip o">agendado</span>' : ""}</small></a>`).join("") || '<p class="meta">Nenhum evento.</p>'}</div>`);
 }
