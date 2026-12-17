@@ -600,3 +600,5 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .chip.cls{background:#3b4321;color:#f1ecdc;margin-right:4px}
 
 .chip.tlc{background:#ff6b1a;color:#fff;margin-right:4px}
+
+.ucity{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:2px;vertical-align:middle}
