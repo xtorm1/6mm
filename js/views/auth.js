@@ -63,7 +63,8 @@ export function renderLogin(el) {
       ${mode ? `<div class="login card" id="lcard">
         <form id="ef">
           <label>E-mail<input name="e" type="email" autocomplete="email" required></label>
-          <label>Senha<input name="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
+          <label>Senha<input name="p" type="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" minlength="6" required>${mode === "up" ? '<small class="meta">Mínimo de 6 caracteres.</small>' : ""}</label>
+          ${mode === "up" ? `<label>Confirmar senha<input name="p2" type="password" autocomplete="new-password" minlength="6" required><small class="meta pwmsg" aria-live="polite"></small></label>` : ""}
           ${mode === "up" ? `<label class="terms"><input type="checkbox" name="t" required><span>${esc(TERMS)}</span></label>` : ""}
           <button class="pri cta">${mode === "in" ? "Entrar" : "Criar conta grátis"}</button>
         </form>
@@ -78,8 +79,18 @@ export function renderLogin(el) {
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = mode === b.dataset.m ? null : b.dataset.m; draw(); $("#ef", el)?.e.focus(); });
     heroData(el);
     $("#explore", el)?.addEventListener("click", () => { location.hash = "#feed"; enterVisitor(); });
+    // aviso na hora, enquanto digita a confirmação
+    const ef = $("#ef", el);
+    if (ef?.p2) {
+      const chk = () => { const m = ef.querySelector(".pwmsg"); if (!ef.p2.value) { m.textContent = ""; m.className = "meta pwmsg"; return; }
+        const ok = ef.p.value === ef.p2.value; m.textContent = ok ? "✓ As senhas conferem" : "As senhas ainda não conferem"; m.className = "meta pwmsg " + (ok ? "ok" : "bad"); };
+      ef.p.addEventListener("input", chk); ef.p2.addEventListener("input", chk);
+    }
     $("#ef", el)?.addEventListener("submit", async e => {
-      e.preventDefault(); const f = e.target, b = f.querySelector(".pri"); b.disabled = true;
+      e.preventDefault(); const f = e.target, b = f.querySelector(".pri");
+      // cadastro: as duas senhas precisam ser iguais
+      if (mode === "up" && f.p.value !== f.p2.value) { toast("As senhas não conferem. Digite a mesma senha nos dois campos."); f.p2.focus(); return; }
+      b.disabled = true;
       try {
         if (mode === "in") await signInWithEmailAndPassword(auth, f.e.value.trim(), f.p.value);
         else { const c = await createUserWithEmailAndPassword(auth, f.e.value.trim(), f.p.value); sendEmailVerification(c.user).catch(() => { }); }

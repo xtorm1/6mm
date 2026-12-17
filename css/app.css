@@ -635,3 +635,5 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--mute);box-shadow:none;cursor:pointer}
 .pweye:hover,.pweye[aria-pressed="true"]{color:#ff6b1a}
 .pweye:focus-visible{outline:2px solid #ff6b1a}
+
+.pwmsg{display:block;min-height:1.2em;margin-top:4px}.pwmsg.ok{color:#3c9a3a;font-weight:700}.pwmsg.bad{color:#c0392b;font-weight:700}
