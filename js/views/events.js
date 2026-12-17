@@ -105,7 +105,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${quemVai(rs, users, past)}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
-        ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 Briefing</button>` : ""}
+        ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 + Informações</button>` : ""}
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
@@ -118,7 +118,7 @@ export async function renderEvents(el, _, alive, one = null) {
   };
   const draw = () => {
     if (one) {
-      $("#elist", el).innerHTML = evs.length ? card(evs[0]) + (evs[0].briefing ? `<h3 class="sub">📋 Briefing</h3><div class="card">${briefHtml(evs[0].briefing)}</div>` : "") + `<h3 class="sub">📷 Álbum do evento</h3><p class="meta" style="margin-top:-4px">Fotos que os participantes publicaram marcando este evento. No Feed, use <b>Marcar evento</b> ao publicar.</p><div class="col" id="album"><p class="meta">Carregando…</p></div>`
+      $("#elist", el).innerHTML = evs.length ? card(evs[0]) + (evs[0].briefing ? `<h3 class="sub">📋 + Informações</h3><div class="card">${briefHtml(evs[0].briefing)}</div>` : "") + `<h3 class="sub">📷 Álbum do evento</h3><p class="meta" style="margin-top:-4px">Fotos que os participantes publicaram marcando este evento. No Feed, use <b>Marcar evento</b> ao publicar.</p><div class="col" id="album"><p class="meta">Carregando…</p></div>`
         : '<div class="empty"><h3>Evento não encontrado</h3><p>Ele pode ter sido apagado pelo organizador.</p></div>';
       if (evs.length) loadAlbum();
       return;
@@ -197,7 +197,7 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (canManage(ev, roles)) eventForm(ev, rsvps[ev.id] || [], false, roles); }
       if (b.dataset.newev) eventForm(null, [], false, roles);
       if (b.dataset.chamada) { const x = evs.find(y => y.id === b.dataset.chamada); if (x) openChamada(x, rsvps[x.id] || []); }
-      if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 Briefing · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
+      if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 + Informações · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
       if (b.dataset.story) {
         const x = evs.find(y => y.id === b.dataset.story);
         if (x) { const rs = rsvps[x.id] || []; import("../story.js").then(m => m.shareStory("evento", { name: x.name, cover: x.covers?.[0], going: rs.includes(me), count: rs.length, user: { id: x.author, ...users[x.author] },
@@ -253,7 +253,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
     <label>Capa: imagem 2${ed ? " (trocar ou adicionar, opcional)" : ""}<input name="c2" type="file" accept="image/*"></label>
     ${ed && old[1] ? '<label class="row" style="justify-content:flex-start"><input type="checkbox" name="rm2" style="width:auto"> Remover a imagem 2</label>' : ""}
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" value="${v("video")}"></label>
-    <details class="brief-f" ${ed && ev.briefing ? "open" : ""}><summary><b>📋 Briefing (opcional)</b> mapa tático, regras, cronograma e FPS</summary>
+    <details class="brief-f" ${ed && ev.briefing ? "open" : ""}><summary><b>📋 + Informações (opcional)</b> mapa tático, regras, cronograma e FPS</summary>
       ${ed && ev.briefing?.map ? `<span class="covprev">${img(ev.briefing.map, "", "Mapa tático atual")}</span>` : ""}
       <label>Mapa tático (imagem)${ed && ev.briefing?.map ? " — envie outra só se quiser trocar" : ""}<input type="file" name="bm" accept="image/*"></label>
       ${ed && ev.briefing?.map ? '<label class="inline"><input type="checkbox" name="bmrm"> Remover o mapa</label>' : ""}

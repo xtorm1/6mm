@@ -119,7 +119,7 @@ export async function proposalsPanel(box, r, briefHtml) {
     try {
       if (b.dataset.pv) {
         const d = p.data;
-        modal(d.name, `<p class="meta" style="margin-top:0">${esc(fmtRange(d.start, d.end))}<br>${esc(d.address || "")}${d.city ? ` · ${esc(d.city)}/${esc(d.uf)}` : ""}</p>${d.desc ? `<p class="txt">${esc(d.desc)}</p>` : ""}${d.briefing ? `<h3 class="sub">📋 Briefing</h3>${briefHtml(d.briefing)}` : ""}<div class="row"><button class="pri" data-close>Fechar</button></div>`);
+        modal(d.name, `<p class="meta" style="margin-top:0">${esc(fmtRange(d.start, d.end))}<br>${esc(d.address || "")}${d.city ? ` · ${esc(d.city)}/${esc(d.uf)}` : ""}</p>${d.desc ? `<p class="txt">${esc(d.desc)}</p>` : ""}${d.briefing ? `<h3 class="sub">📋 + Informações</h3>${briefHtml(d.briefing)}` : ""}<div class="row"><button class="pri" data-close>Fechar</button></div>`);
       }
       if (b.dataset.pok) {
         b.disabled = true;
