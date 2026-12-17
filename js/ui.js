@@ -210,7 +210,8 @@ export function avatar(u, cls = "av") {
 export const typeChip = t => t ? `<span class="chip t-${esc(t)}">${esc(TYPES[t] || t)}</span>` : "";
 // selo de verificado (dado pelo admin) e selo de recrutamento das Equipes
 export const VERIF = '<svg class="verif" viewBox="0 0 24 24" width="16" height="16" aria-label="Verificado"><title>Verificado pelo 6mm</title><path d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.5 16l1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.2z" fill="#8ee05a"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#1f2a12" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const userLink = u => `<a class="ulink" href="#perfil/${esc(u?.id || "")}">${avatar(u)}<span><b>${esc(displayName(u))}${u?.verified ? " " + VERIF : ""}</b>${typeChip(u?.type)}${u?.type === "equipe" && u?.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}</span></a>`;
+// opts.classes: em vez do tipo "Operador", mostra a(s) classe(s) do operador (ex.: lista de membros)
+export const userLink = (u, opts = {}) => `<a class="ulink" href="#perfil/${esc(u?.id || "")}">${avatar(u)}<span><b>${esc(displayName(u))}${u?.verified ? " " + VERIF : ""}</b>${opts.classes && u?.type === "operador" && u?.classes?.length ? u.classes.map(c => `<span class="chip cls">${esc(c)}</span>`).join("") : typeChip(u?.type)}${u?.type === "equipe" && u?.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}</span></a>`;
 
 // links de vídeo (YouTube) → embed seguro
 export function ytId(url) {

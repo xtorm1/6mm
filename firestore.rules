@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle', 'classes']; }
     // @nome: só vale se o registro em /handles apontar para a própria pessoa
     function handleOk() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['handle'])

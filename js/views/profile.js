@@ -48,6 +48,12 @@ export async function renderProfile(el, id, alive) {
   }
   const people = await getUsers([...V.equipes, ...V.tlDe, ...V.tls.map(c => c.from), ...V.membros.map(c => c.from), ...V.filiadas, ...V.armeiros, ...V.armeiroDe, ...followers, ...awards.map(a => a.by)]);
   if (!alive()) return;
+  // classes dos membros/TLs que ainda não têm a cópia no cartão (perfis antigos): busca em details
+  if (u.type === "equipe") {
+    const falta = [...new Set([...V.tls.map(c => c.from), ...V.membros.map(c => c.from)])].filter(i => people[i]?.type === "operador" && !people[i].classes);
+    await Promise.all(falta.map(i => getDoc(doc(db, "details", i)).then(x => { if (x.exists() && x.data().classes?.length) people[i] = { ...people[i], classes: x.data().classes }; }).catch(() => { })));
+    if (!alive()) return;
+  }
 
   // botões de ação
   const myType = S.me.type, t = u.type, btns = [];
@@ -92,7 +98,7 @@ export async function renderProfile(el, id, alive) {
   }
   if (!alive()) return;
 
-  const plist = (ids, extra) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i])}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
+  const plist = (ids, extra, cls = false) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i], { classes: cls })}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
   const soc = d.socials || {};
   const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
   const isTeam = t === "equipe" && (mine || S.admin);
@@ -137,8 +143,8 @@ export async function renderProfile(el, id, alive) {
     // vínculos por tipo
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
-      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
-      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null, true)}`;
+      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null, true)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
       body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;

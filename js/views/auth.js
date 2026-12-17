@@ -169,6 +169,7 @@ async function collect(f, type, prev = {}) {
     details.classes = $$('input[name="classes"]:checked', f).map(i => i.value);
     details.specs = $$('input[name="specs"]:checked', f).map(i => i.value);
     if (!details.classes.length) throw new Error("Escolha pelo menos uma classe.");
+    card.classes = details.classes; // cópia no cartão do perfil, para listas (ex.: membros da equipe)
     card.legionario = !!f.elements.legionario?.checked;
     card.armeiro = !!f.elements.armeiro?.checked;
     details.armserv = card.armeiro ? val("armserv") : "";
