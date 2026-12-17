@@ -3,7 +3,7 @@ import {
   auth, signOut, db, doc, getDoc, setDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, opChips, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
 import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers, syncMemberFollows } from "../data.js";
 import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, seasonMedal, PATCH_ICON } from "../medals.js";
 import { mountPosts } from "./feed.js";
@@ -98,7 +98,8 @@ export async function renderProfile(el, id, alive) {
   }
   if (!alive()) return;
 
-  const plist = (ids, extra, cls = false) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i], { classes: cls })}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
+  const tlSet = new Set(V.tls.map(c => c.from));
+  const plist = (ids, extra) => ids.length ? `<div class="people">${ids.map(i => `<div>${userLink(people[i], { tl: tlSet.has(i) })}${extra ? extra(i) : ""}</div>`).join("")}</div>` : '<p class="meta">Nenhum ainda.</p>';
   const soc = d.socials || {};
   const specs = [...(d.specs || []), ...(V.tlDe.length ? ["Team Leader"] : [])];
   const isTeam = t === "equipe" && (mine || S.admin);
@@ -143,8 +144,8 @@ export async function renderProfile(el, id, alive) {
     // vínculos por tipo
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
-      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null, true)}`;
-      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null, true)}`;
+      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
+      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from), isTeam ? i => ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : null)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
       body += `<h3 class="sub">Seguidores (${followers.length})</h3>${plist(followers)}`;
@@ -171,7 +172,7 @@ export async function renderProfile(el, id, alive) {
   const patches = t === "operador" && canSee ? [...(d.classes || []).map(c => [c, "cls"]), ...specs.map(x => [x, x === "Team Leader" ? "tl" : "spec"])] : [];
   const team = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
   el.innerHTML = `<div class="card ficha" style="padding:0;overflow:hidden"><div class="cover">${u.cover ? img(u.cover, "", "Capa de " + u.name) : ""}</div>
-    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
+    <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${t === "operador" ? opChips({ ...u, classes: d.classes || u.classes }, V.tlDe.length > 0) : typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px">
     ${team ? `<a class="teamtag" href="#perfil/${esc(team.id)}">${avatar(team)}<span><small>EQUIPE</small><b>${esc(team.name)}</b></span>${V.equipes.length > 1 ? `<em>+${V.equipes.length - 1}</em>` : ""}</a>` : ""}
     ${patches.length ? `<div class="patches">${patches.map(([n, k]) => `<span class="patch ${k}">${PATCH_ICON(pk(n))}${esc(n)}</span>`).join("")}</div>` : ""}

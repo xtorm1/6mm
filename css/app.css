@@ -598,3 +598,5 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .stats .statbtn b{color:#ff6b1a}
 
 .chip.cls{background:#3b4321;color:#f1ecdc;margin-right:4px}
+
+.chip.tlc{background:#ff6b1a;color:#fff;margin-right:4px}

@@ -1,6 +1,6 @@
 // 6mm — A Rede Social do Airsoft: inicialização, login e navegação
 import {
-  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, updateDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
+  configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, getDocs, updateDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
 } from "./fb.js";
 import { S } from "./state.js";
 import { $, esc, errMsg, hydrate, toast, modal } from "./ui.js";
@@ -192,6 +192,9 @@ export function enterApp(me) {
   if (!S.me.handle) autoHandle().catch(() => { });
   // classes do operador copiadas para o cartão do perfil (perfis criados antes disso)
   if (S.me.type === "operador" && !S.me.classes) getDoc(doc(db, "details", S.user.uid)).then(x => { const c = x.data()?.classes; if (c?.length) { updateDoc(doc(db, "users", S.user.uid), { classes: c }).catch(() => { }); S.me.classes = c; } }).catch(() => { });
+  // "Team Leader" no cartão do perfil: confere a chancela e atualiza (entra ou sai)
+  if (S.me.type === "operador") getDocs(query(collection(db, "chancelas"), where("from", "==", S.user.uid), where("kind", "==", "tl"), where("status", "==", "accepted"), limit(1)))
+    .then(q => { const t = q.docs[0]?.data().to || ""; if (t !== (S.me.tlDe || "")) { updateDoc(doc(db, "users", S.user.uid), { tlDe: t }).catch(() => { }); S.me.tlDe = t; } }).catch(() => { });
   // presença em jogos confirmados cujo prazo de chamada já passou
   if (S.me.type === "operador") setTimeout(() => import("./presenca.js").then(m => m.autoCredit()).catch(() => { }), 4000);
   drawVerify();

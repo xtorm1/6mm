@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     // ---------- perfis ----------
-    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle', 'classes']; }
+    function USER_KEYS() { return ['name', 'searchName', 'type', 'photo', 'cover', 'callsign', 'recruiting', 'city', 'uf', 'mun', 'region', 'private', 'notif', 'legionario', 'armeiro', 'createdAt', 'termsAt', 'normasAt', 'evCount', 'going', 'evLast', 'handle', 'classes', 'tlDe']; }
     // @nome: só vale se o registro em /handles apontar para a própria pessoa
     function handleOk() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['handle'])
@@ -62,7 +62,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.termsAt == resource.data.termsAt
         && request.resource.data.get('normasAt', null) == resource.data.get('normasAt', null)
-        && str(request.resource.data.name, 2, 60);
+        && str(request.resource.data.name, 2, 60)
+        // "Team Leader" no cartão do perfil: só com chancela de TL aprovada
+        && (request.resource.data.get('tlDe', '') == '' || request.resource.data.get('tlDe', '') == resource.data.get('tlDe', '') || isTL(request.resource.data.tlDe));
       allow delete: if isAdmin() || (signed() && id == uid());
     }
     // details: informações completas. Perfil privado: só quem se segue mutuamente.
