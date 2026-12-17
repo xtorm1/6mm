@@ -589,3 +589,10 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 
 #membros{scroll-margin-top:90px}
 .sub.flash{color:#ff6b1a;transition:color .3s}
+
+/* contadores do perfil numa linha só: número em cima, nome embaixo */
+.stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:12px 0;text-align:center}
+.stats>span,.stats>.statbtn{display:grid;gap:1px;padding:6px 2px;border-radius:10px;font-size:13px;line-height:1.2;min-width:0}
+.stats b{font-size:19px;line-height:1.1}
+.stats .statbtn{border:0;background:rgba(255,107,26,.12);color:var(--mute)}
+.stats .statbtn b{color:#ff6b1a}
