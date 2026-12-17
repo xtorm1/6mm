@@ -665,3 +665,9 @@ h4.nivel{margin:14px 0 6px;font:800 15px/1.2 "Barlow Condensed",sans-serif;text-
 .hmem{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .hmem .chip{display:inline-flex;align-items:center;gap:4px}
 .hmem .chip .x{padding:0 4px;min-height:0}
+
+/* confirmados do evento */
+.quemvai[data-who]{cursor:pointer;border-radius:10px;padding:4px 6px;margin-left:-6px}
+.quemvai[data-who]:hover,.quemvai[data-who]:focus-visible{background:rgba(255,107,26,.1);outline:none}
+.quemvai .vermais{color:#ff6b1a;font-size:18px}
+.chip.pres{background:#3c9a3a;color:#fff}.chip.falt{background:#c0392b;color:#fff}

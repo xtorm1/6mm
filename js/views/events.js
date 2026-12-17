@@ -28,11 +28,11 @@ function briefHtml(b = {}) {
 }
 
 // "Quem vai": fotos empilhadas + "Fulano, Ciclano e +N vão"
-function quemVai(rs, users, past) {
+function quemVai(rs, users, past, evId = "") {
   if (!rs.length) return `<p class="meta">${past ? "Ninguém confirmou presença." : "Seja o primeiro a confirmar presença!"}</p>`;
   const nomes = rs.slice(0, 2).map(u => esc(users[u]?.name || "Operador")), resto = rs.length - nomes.length;
-  return `<div class="quemvai"><span class="stack">${rs.slice(0, 6).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</span>
-    <span><b>${nomes.join(", ")}</b>${resto > 0 ? ` e <b>+${resto}</b>` : ""} ${past ? (rs.length === 1 ? "foi" : "foram") : (rs.length === 1 ? "vai" : "vão")}</span></div>`;
+  return `<div class="quemvai" ${evId ? `data-who="${esc(evId)}" role="button" tabindex="0" title="Ver todos os confirmados"` : ""}><span class="stack">${rs.slice(0, 6).map(u => `<a href="#perfil/${esc(u)}" title="${esc(users[u]?.name || "")}">${avatar(users[u])}</a>`).join("")}</span>
+    <span><b>${nomes.join(", ")}</b>${resto > 0 ? ` e <b>+${resto}</b>` : ""} ${past ? (rs.length === 1 ? "foi" : "foram") : (rs.length === 1 ? "vai" : "vão")}${evId ? ' <b class="vermais">›</b>' : ""}</span></div>`;
 }
 
 // Ranking do mês: Equipes e Associações que mais movimentaram jogos (eventos criados x10 + presenças confirmadas)
@@ -102,7 +102,7 @@ export async function renderEvents(el, _, alive, one = null) {
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
       ${ev.desc ? `<p class="txt">${linkify(ev.desc)}</p>` : ""}
       ${ytEmbed(ev.video)}
-      ${quemVai(rs, users, past)}
+      ${quemVai(rs, users, past, ev.id)}
       <div class="row" style="justify-content:flex-start">
         ${!past ? `<button class="${going ? "ghost on" : "pri"}" data-go="${esc(ev.id)}">${going ? "Presença confirmada ✓" : "Confirmar presença"}</button>` : ""}
         ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 + Informações</button>` : ""}
@@ -173,8 +173,9 @@ export async function renderEvents(el, _, alive, one = null) {
   $("#rkb", el)?.addEventListener("click", () => openRanking().catch(e => toast(errMsg(e))));
   try { if (!one && sessionStorage.getItem("6mm:openrank")) { sessionStorage.removeItem("6mm:openrank"); openRanking().catch(() => { }); } } catch { }
   el.onclick = async e => {
-    const b = e.target.closest("button"); if (!b) return;
-    const me = S.user.uid;
+    if (e.target.closest("a")) return;
+    const b = e.target.closest("button, [data-who]"); if (!b) return;
+    const me = S.user?.uid;
     try {
       if (b.dataset.go) {
         const id = b.dataset.go, ref = doc(db, "events", id, "rsvps", me), ev = evs.find(x => x.id === id);
@@ -196,6 +197,7 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (canManage(x, roles)) eventForm(x, [], true, roles); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (canManage(ev, roles)) eventForm(ev, rsvps[ev.id] || [], false, roles); }
       if (b.dataset.newev) eventForm(null, [], false, roles);
+      if (b.dataset.who) { const x = evs.find(y => y.id === b.dataset.who); if (x) import("../confirmados.js").then(m => m.openConfirmados(x, rsvps[x.id] || [], canChamada(x, roles))); return; }
       if (b.dataset.chamada) { const x = evs.find(y => y.id === b.dataset.chamada); if (x) openChamada(x, rsvps[x.id] || []); }
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 + Informações · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
       if (b.dataset.story) {
