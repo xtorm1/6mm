@@ -261,7 +261,15 @@ export async function renderProfile(el, id, alive) {
       else if (a === "admdel") { if (await adminDeleteProfile(id)) location.hash = "#admin"; return; }
       else if (b.dataset.ch) {
         const [op, kind, from, to] = b.dataset.ch.split("/");
-        if (op === "req") { await requestChancela(kind, to); toast("Pedido de chancela enviado."); }
+        if (op === "req") {
+          // pedido de Team Leader: confirma e mostra se a equipe já tem TL
+          if (kind === "tl") {
+            const atuais = V.tls.map(c => people[c.from]?.name).filter(Boolean);
+            const msg = `Tem certeza que quer pedir para ser Team Leader da ${u.name}?` + (atuais.length ? `\n\nA equipe já tem Team Leader: ${atuais.join(", ")}. Se a equipe aprovar, você será mais um TL.` : "\n\nO pedido vai para a equipe aprovar.");
+            if (!await confirmBox(msg, "Pedir chancela")) return;
+          }
+          await requestChancela(kind, to); toast("Pedido de chancela enviado.");
+        }
         else { if (!await confirmBox("Desfazer esta chancela?", "Desfazer")) return; await removeChancela(chId(kind, from, to)); }
       }
       else if (b.dataset.rm) { if (!await confirmBox(b.dataset.rm.startsWith("membro_") ? "Remover este membro? Se ele for Team Leader, deixa de ser também." : "Remover este vínculo?", "Remover")) return; await removeChancela(b.dataset.rm); }

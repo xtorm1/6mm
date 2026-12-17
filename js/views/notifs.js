@@ -55,15 +55,20 @@ export async function renderNotifs(el, _, alive) {
     <p class="meta" style="margin-top:12px">Avisos no navegador: ative em Perfil › Editar perfil. Notificações com o app fechado (push) exigem o plano Blaze do Firebase.</p></div>`;
 
   let fr = [], ch = [], tlq = {};
+  const tlsOf = {}; // Team Leaders atuais de cada equipe (para avisar num novo pedido de TL)
   const drawReqs = async () => {
     const tlch = Object.values(tlq).flat();
-    const us = await getUsers([...fr.map(r => r.from), ...ch.map(c => c.from), ...tlch.flatMap(c => [c.from, c.to])]);
+    const teams = [...new Set(ch.filter(c => c.kind === "tl").map(c => c.to))].filter(t => !tlsOf[t]);
+    await Promise.all(teams.map(t => getDocs(query(collection(db, "chancelas"), where("to", "==", t), where("kind", "==", "tl"), where("status", "==", "accepted"), limit(20)))
+      .then(q => { tlsOf[t] = q.docs.map(d => d.data().from); }).catch(() => { tlsOf[t] = []; })));
+    const us = await getUsers([...fr.map(r => r.from), ...ch.map(c => c.from), ...tlch.flatMap(c => [c.from, c.to]), ...Object.values(tlsOf).flat()]);
     const all = [...ch, ...tlch];
     if (!alive()) return;
     $("#reqs", el).innerHTML = (fr.length || all.length) ? `<h3 class="sub">Pedidos (${fr.length + all.length})</h3>
       ${fr.map(r => `<div class="card"><div class="ch">${userLink(us[r.from])}<small>quer seguir você · ${when(r.ts)}</small></div>
         <div class="row" style="justify-content:flex-start"><button class="pri" data-fa="${esc(r.from)}">Aceitar</button><button class="ghost" data-fd="${esc(r.from)}">Recusar</button></div></div>`).join("")}
       ${all.map(c => `<div class="card"><div class="ch">${userLink(us[c.from])}<small>pede chancela: <b>${esc(KINDS[c.kind] || c.kind)}</b>${c.to !== me ? ` na <b>${esc(us[c.to]?.name || "Equipe")}</b> (você é Team Leader)` : ""} · ${when(c.ts)}</small></div>
+        ${c.kind === "tl" && tlsOf[c.to]?.length ? `<p class="tlwarn">⚠️ A equipe já tem Team Leader: <b>${tlsOf[c.to].map(i => esc(us[i]?.name || "—")).join(", ")}</b>. Aprovando, ${esc(us[c.from]?.name || "ele")} será mais um TL.</p>` : ""}
         <div class="row" style="justify-content:flex-start"><button class="pri" data-ca="${esc(c.id)}">Aprovar</button><button class="ghost" data-cd="${esc(c.id)}">Recusar</button></div></div>`).join("")}` : "";
   };
   track(onSnapshot(query(collection(db, "followRequests"), where("to", "==", me), limit(100)), s => { fr = s.docs.map(d => d.data()); drawReqs(); }, () => { }));

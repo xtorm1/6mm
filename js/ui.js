@@ -72,7 +72,7 @@ export function modal(title, html, onMount, onClose) {
 export function confirmBox(text, okLabel = "Confirmar") {
   return new Promise(res => {
     let ok = false;
-    modal("Confirmar", `<p>${esc(text)}</p><div class="row"><button class="ghost" data-close>Cancelar</button><button class="pri" data-ok>${esc(okLabel)}</button></div>`,
+    modal("Confirmar", `<p style="white-space:pre-line">${esc(text)}</p><div class="row"><button class="ghost" data-close>Cancelar</button><button class="pri" data-ok>${esc(okLabel)}</button></div>`,
       (b, c) => { b.querySelector("[data-ok]").onclick = () => { ok = true; c(); }; },
       () => res(ok));
   });

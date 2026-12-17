@@ -584,3 +584,5 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .medal svg{width:100%;max-width:64px;height:auto}
 .medal figcaption{font-size:11.5px;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
 @media(min-width:720px){.medals{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.medal svg{max-width:70px}.medal figcaption{font-size:12px}}
+
+.tlwarn{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fff3e6,#3a2a17);font-size:14px;line-height:1.4}
