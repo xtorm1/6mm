@@ -106,19 +106,20 @@ export function eventsMedal(n) {
   const t = tiers.find(x => n >= x[0]); if (!t) return "";
   return medal("eventos", TIER[t[1]][1], t[2], TIER[t[1]][0]);
 }
+const NIVEL = { bronze: "Bronze", prata: "Prata", ouro: "Ouro" };
 // Recrutador: pessoas que entraram no 6mm pelo link de convite (só a medalha do nível atual)
 // bronze 1–50, prata 51–200, ouro acima de 200
 export function recruiterMedal(n) {
   if (!n) return "";
   const t = n > 200 ? "ouro" : n > 50 ? "prata" : "bronze";
-  return medal("recruta", TIER[t][1], `Recrutador · ${n} convidado${n === 1 ? "" : "s"}`, TIER[t][0]);
+  return medal("recruta", TIER[t][1], `Recrutador ${NIVEL[t]} · ${n} convidado${n === 1 ? "" : "s"}`, TIER[t][0]);
 }
 // Organizador de Eventos: jogos já realizados que o operador organizou, ou que a Equipe/Associação publicou ou chancelou
 // bronze 1–10, prata 11–30, ouro acima de 30 (só a do nível atual); tocar abre a lista de eventos
 export function organizerMedal(n) {
   if (!n) return "";
   const t = n > 30 ? "ouro" : n > 10 ? "prata" : "bronze";
-  return `<button class="medbtn" data-act="orgev" aria-label="Ver eventos organizados">${medal("eventos", TIER[t][1], `Organizador · ${n} evento${n === 1 ? "" : "s"}`, TIER[t][0])}</button>`;
+  return `<button class="medbtn" data-act="orgev" aria-label="Ver eventos organizados">${medal("eventos", TIER[t][1], `Organizador ${NIVEL[t]} · ${n} evento${n === 1 ? "" : "s"}`, TIER[t][0])}</button>`;
 }
 export const completeMedal = () => medal("completo", "#3b4321", "Perfil completo", "#cdb98d");
 // Temporada: os 3 mais assíduos do ano em cada divisão (Operações / Jogos Abertos)
