@@ -135,6 +135,15 @@ service cloud.firestore {
       allow delete: if signed() && (resource.data.team == uid() || isTL(resource.data.team) || resource.data.user == uid() || isAdmin());
     }
 
+    // hierarquia da equipe: só a própria Equipe ou um Team Leader (não pode ser delegada por função)
+    match /hierarquias/{tid} {
+      allow read: if true;
+      allow write: if active() && (tid == uid() || isTL(tid) || isAdmin())
+        && request.resource.data.keys().hasOnly(['ativo', 'niveis', 'resto', 'by', 'ts']) && request.resource.data.ativo is bool
+        && request.resource.data.niveis is list && request.resource.data.niveis.size() <= 8 && str(request.resource.data.resto, 1, 30)
+        && request.resource.data.by == uid() && isNow(request.resource.data.ts);
+    }
+
     match /chancelas/{id} {
       allow read: if true; // modo visitante: aberto para leitura
       allow create: if active() && ((request.resource.data.from == uid() && request.resource.data.status == 'pending'

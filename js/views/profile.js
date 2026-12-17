@@ -54,7 +54,8 @@ export async function renderProfile(el, id, alive) {
   }
   // funções: as da equipe (lista de membros) ou as do operador (ficha)
   const fnMod = await import("../funcoes.js");
-  const [funcs, myFns] = await Promise.all([u.type === "equipe" ? fnMod.teamFuncs(id) : {}, u.type === "operador" ? fnMod.funcsOf(id) : []]);
+  const [funcs, myFns, hier] = await Promise.all([u.type === "equipe" ? fnMod.teamFuncs(id) : {}, u.type === "operador" ? fnMod.funcsOf(id) : [],
+    u.type === "equipe" ? import("../hierarquia.js").then(m => m.loadHier(id)) : null]);
   const people = await getUsers([...myFns.map(f => f.team), ...V.equipes, ...V.tlDe, ...V.tls.map(c => c.from), ...V.membros.map(c => c.from), ...V.filiadas, ...V.armeiros, ...V.armeiroDe, ...followers, ...awards.map(a => a.by)]);
   if (!alive()) return;
   // classes dos membros/TLs que ainda não têm a cópia no cartão (perfis antigos): busca em details
@@ -158,7 +159,14 @@ export async function renderProfile(el, id, alive) {
       const ordem = i => tlSet.has(i) ? 0 : funcs[i] ? 1 : 2;
       // Equipe e Team Leaders atribuem funções; todos veem o nome da função
       const gestor = S.user && (mine || S.admin || V.tls.some(c => c.from === S.user.uid));
-      body += `<h3 class="sub" id="membros">Membros (${V.membros.length})</h3>${plist(V.membros.map(c => c.from).sort((a, b) => ordem(a) - ordem(b) || String(people[a]?.name || "").localeCompare(String(people[b]?.name || ""), "pt-BR")), i => `${funcs[i] ? `<span class="chip fn" title="${esc(fnMod.PERMS.filter(([k]) => funcs[i].perms?.[k]).map(([, l]) => l).join(" · "))}">${esc(funcs[i].titulo)}</span>` : ""}${gestor && i !== S.user.uid ? ` <button class="x" data-fn="${esc(i)}">${funcs[i] ? "editar função" : "atribuir função"}</button>` : ""}${isTeam ? ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : ""}`)}`;
+      const mExtra = i => `${funcs[i] ? `<span class="chip fn" title="${esc(fnMod.PERMS.filter(([k]) => funcs[i].perms?.[k]).map(([, l]) => l).join(" · "))}">${esc(funcs[i].titulo)}</span>` : ""}${gestor && i !== S.user.uid ? ` <button class="x" data-fn="${esc(i)}">${funcs[i] ? "editar função" : "atribuir função"}</button>` : ""}${isTeam ? ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : ""}`;
+      const mIds = V.membros.map(c => c.from);
+      const hierBtn = gestor ? ` <button class="x" data-act="hier">⚙️ ${hier ? "Editar hierarquia" : "Estabelecer hierarquia"}</button>` : "";
+      if (hier?.ativo) {
+        // hierarquia ligada: membros agrupados por nível (ordem alfabética dentro de cada um)
+        const { hierGroups } = await import("../hierarquia.js");
+        body += `<h3 class="sub" id="membros">Membros (${V.membros.length})${hierBtn}</h3>` + hierGroups(hier, mIds, i => people[i]?.name || "").map(g => `<h4 class="nivel">${esc(g.nome)}</h4>${plist(g.ids, mExtra)}`).join("");
+      } else body += `<h3 class="sub" id="membros">Membros (${V.membros.length})${hierBtn}</h3>${plist(mIds.sort((a, b) => ordem(a) - ordem(b) || String(people[a]?.name || "").localeCompare(String(people[b]?.name || ""), "pt-BR")), mExtra)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
     }
@@ -215,6 +223,13 @@ export async function renderProfile(el, id, alive) {
     const a = b.dataset.act;
     try {
       if (a === "atividade") return import("../atividade.js").then(m => m.openActivity(id));
+      if (a === "hier") {
+        // só a própria Equipe, os TLs e o admin (não é delegável por função)
+        if (!(mine || S.admin || V.tls.some(c => c.from === S.user?.uid))) return;
+        const ord = V.membros.map(c => c.from).sort((x, y) => (tlSet.has(x) ? 0 : funcs[x] ? 1 : 2) - (tlSet.has(y) ? 0 : funcs[y] ? 1 : 2) || String(people[x]?.name || "").localeCompare(String(people[y]?.name || ""), "pt-BR"));
+        const tag = i => tlSet.has(i) ? " · TL" : funcs[i] ? ` · ${esc(funcs[i].titulo)}` : "";
+        return import("../hierarquia.js").then(m => m.hierEditor(id, u.name, ord.map(i => ({ id: i, name: people[i]?.name || "—" })), tag, hier, () => renderProfile(el, id, alive)));
+      }
       if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
       if (a === "orgev") return orgList(u, orgEvs);
       // seguidores: de Equipe/Associação qualquer um vê; de pessoas, só quem se segue

@@ -656,3 +656,12 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .chip.fn{background:#2f5d8a;color:#fff;margin-right:4px}
 .perms{display:grid;gap:6px}
 .perms .terms{margin:0}
+
+/* hierarquia da equipe */
+h4.nivel{margin:14px 0 6px;font:800 15px/1.2 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px;color:#ff6b1a;border-left:4px solid #ff6b1a;padding-left:8px}
+.hniv{margin:10px 0;padding:10px}
+.hrow{display:flex;gap:6px;align-items:center}.hrow input{flex:1;min-width:0}
+.hrow button{min-width:38px;padding:6px 8px;min-height:36px}
+.hmem{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.hmem .chip{display:inline-flex;align-items:center;gap:4px}
+.hmem .chip .x{padding:0 4px;min-height:0}
