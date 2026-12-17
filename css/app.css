@@ -645,3 +645,9 @@ a.xlink{color:var(--acc);font-weight:600;word-break:break-all}
 .fcampos{display:grid;gap:6px;padding:12px 14px;border-left:4px solid #3c9a3a}
 .fcampos a{display:grid;text-decoration:none;color:inherit;padding:6px 0;border-top:1px solid var(--line)}
 .fcampos a span{font-weight:700}.fcampos small{color:var(--mute);font-size:13px}
+
+/* "por Fulano" (só a gestão da equipe vê) e Atividade da equipe */
+.porq{color:#ff6b1a;font-weight:700}
+.atl{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.atl>div{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;line-height:1.4}
+.atl small{color:var(--mute);font-size:12.5px}

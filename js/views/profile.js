@@ -177,6 +177,9 @@ export async function renderProfile(el, id, alive) {
   const pk = x => ({ "Médico": "medico", "Engenheiro": "engenheiro", "Comunicante": "comunicante", "Navegador": "navegador", "Inteligência": "inteligencia", "Team Leader": "tl" }[x] || String(x).toLowerCase());
   const patches = t === "operador" && canSee ? [...(d.classes || []).map(c => [c, "cls"]), ...specs.map(x => [x, x === "Team Leader" ? "tl" : "spec"])] : [];
   const team = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
+  // gestão da equipe (a própria equipe, Team Leaders e admin): histórico de quem fez o quê em nome dela
+  if (["equipe", "associacao"].includes(t) && S.user && (id === S.user.uid || S.admin || V.tls.some(c => c.from === S.user.uid)))
+    btns.push(`<button class="ghost" data-act="atividade">📜 Atividade da equipe</button>`);
   el.innerHTML = `<div class="card ficha" style="padding:0;overflow:hidden"><div class="cover">${u.cover ? img(u.cover, "", "Capa de " + u.name) : ""}</div>
     <div class="phead">${avatar(u, "avbig")}<button class="pshare" data-act="shareprof" aria-label="Compartilhar perfil" title="Compartilhar perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><div class="pinfo"><h2>${esc(u.name)}${u.verified ? " " + VERIF : ""}</h2>${u.callsign ? `<p class="callsign">“${esc(u.callsign)}”</p>` : ""}${u.handle ? `<p class="handle">@${esc(u.handle)}</p>` : ""}<p class="meta" style="margin:2px 0">${t === "operador" ? opChips({ ...u, classes: d.classes || u.classes }, V.tlDe.length > 0) : typeChip(t)}${u.armeiro && t === "operador" ? '<span class="chip t-armeiro">Armeiro</span>' : ""}${u.legionario ? '<span class="chip o">Legionário</span>' : ""}${t === "equipe" && u.recruiting ? '<span class="chip rec">Recrutando</span>' : ""}${u.city ? " " + esc(u.city) : ""}${u.private ? " · 🔒 privado" : ""}</p></div></div>
     <div style="padding:0 14px 14px">
@@ -206,6 +209,7 @@ export async function renderProfile(el, id, alive) {
     const b = e.target.closest("button"); if (!b) return;
     const a = b.dataset.act;
     try {
+      if (a === "atividade") return import("../atividade.js").then(m => m.openActivity(id));
       if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
       if (a === "orgev") return orgList(u, orgEvs);
       if (a === "followers") { if (full) followersModal(id, u); return; }

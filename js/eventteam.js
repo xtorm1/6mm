@@ -63,6 +63,7 @@ export async function createAsMember(team, data, r) {
     const ref = doc(collection(db, "events"));
     await setDoc(ref, { author: me, team, ...data, ts: serverTimestamp() });
     notify(team, "evteam", ref.id, data.name);
+    import("./atividade.js").then(m => m.logTeam(team, "evento", data.name, ref.id)).catch(() => { });
     if (data.field) import("./campos.js").then(m => m.notifyFieldFollowers(data.field, ref.id, data.name, data.fieldName)).catch(() => { });
     return "Evento publicado em nome da equipe!";
   }
@@ -130,6 +131,7 @@ export async function proposalsPanel(box, r, briefHtml) {
           bt.delete(doc(db, "propostas", p.id));
           await bt.commit();
           notify(p.author, "propok", p.id, p.data.name);
+          import("./atividade.js").then(m => m.logTeam(p.team, "proposta_ok", p.data.name, p.id)).catch(() => { });
           if (p.data.field) import("./campos.js").then(m => m.notifyFieldFollowers(p.data.field, p.id, p.data.name, p.data.fieldName)).catch(() => { });
           toast("Aprovado! O evento já está no calendário.");
         } else {
@@ -138,6 +140,7 @@ export async function proposalsPanel(box, r, briefHtml) {
           await updateDoc(doc(db, "events", p.ev), { start: p.start, end: p.end || null, edited: serverTimestamp() });
           await deleteDoc(doc(db, "propostas", p.id));
           notify(p.author, "propok", p.ev, `nova data de ${p.evName}`);
+          import("./atividade.js").then(m => m.logTeam(p.team, "data_ok", p.evName, p.ev)).catch(() => { });
           // avisa quem confirmou presença
           const rs = await getDocs(collection(db, "events", p.ev, "rsvps")).catch(() => null);
           rs?.docs.forEach(d => notify(d.id, "evedit", p.ev, p.evName));
@@ -153,6 +156,7 @@ export async function proposalsPanel(box, r, briefHtml) {
         await deleteDoc(doc(db, "propostas", p.id));
         const nome = p.kind === "data" ? `nova data de ${p.evName}` : p.data.name;
         notify(p.author, "propno", p.ev || "", why ? `${nome} (${why})` : nome);
+        import("./atividade.js").then(m => m.logTeam(p.team, "proposta_no", nome)).catch(() => { });
         toast("Proposta recusada. O operador foi avisado.");
         proposalsPanel(box, r, briefHtml);
       }

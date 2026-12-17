@@ -136,6 +136,13 @@ service cloud.firestore {
     }
 
     // ---------- publicações ----------
+    // ---------- atividade da equipe (registro permanente; só a gestão da equipe lê) ----------
+    match /users/{tid}/atividade/{aid} {
+      allow read: if signed() && (tid == uid() || isTL(tid) || isAdmin());
+      allow create: if active() && request.resource.data.by == uid() && isNow(request.resource.data.ts)
+        && request.resource.data.keys().hasOnly(['by', 'acao', 'texto', 'ref', 'ts']) && str(request.resource.data.acao, 1, 20)
+        && (tid == uid() || isTL(tid) || isAdmin());
+    }
     match /posts/{id} {
       allow read: if resource.data.visibility == 'public' || (signed() && (resource.data.author == uid() || isAdmin() || mutual(resource.data.author)));
       // a própria pessoa, ou um Team Leader publicando em nome da equipe (by = TL)

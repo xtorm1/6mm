@@ -12,20 +12,25 @@ import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } fr
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
   let posts = [], users = {}, pick = null, pending = false;
   const open = new Set(), comments = new Map(), shared = new Map(), previews = new Map();
-  const me = () => S.user.uid;
+  const me = () => S.user?.uid;
+  // equipes em que sou TL (para ver "por Fulano" nos posts feitos em nome delas)
+  let rolesNow = null;
+  if (S.me?.type === "operador") import("../eventteam.js").then(m => m.myRoles()).then(r => { rolesNow = r; if (r.tl.size && posts.length) draw(); }).catch(() => { });
 
   async function prepare() {
     const need = posts.filter(p => p.shareOf?.id && !shared.has(p.shareOf.id)).map(p => p.shareOf.id);
     await Promise.all([...new Set(need)].map(async id => {
       try { const s = await getDoc(doc(db, "posts", id)); shared.set(id, s.exists() ? { id, ...s.data() } : null); } catch { shared.set(id, null); }
     }));
-    const ids = [...posts.map(p => p.author), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author), ...[...previews.values()].flatMap(v => v.list.map(c => c.author))];
+    const ids = [...posts.map(p => p.author), ...posts.map(p => p.by).filter(Boolean), ...[...shared.values()].filter(Boolean).map(p => p.author), ...[...comments.values()].flat().map(c => c.author), ...[...previews.values()].flatMap(v => v.list.map(c => c.author))];
     Object.assign(users, await getUsers(ids.filter(i => !users[i])));
   }
   // fotos sempre do mesmo tamanho (cortadas no centro); toque abre a foto inteira
   // 1 foto: formato original (entre 1,91:1 e 4:5, como no Instagram); 2 a 4: grade do mesmo tamanho
   const pics = list => !list?.length ? "" : list.length === 1 ? `<div class="pics n1"><div class="one">${img(list[0], "", "Foto da publicação")}</div></div>`
     : `<div class="pics n${Math.min(list.length, 4)}">${list.slice(0, 4).map(m => img(m, "", "Foto da publicação")).join("")}</div>`;
+  // quem é da gestão da equipe (a própria equipe, TL ou admin) vê quem publicou em nome dela
+  const gestao = t => t === me() || S.admin || !!rolesNow?.tl?.has(t);
   function card(p) {
     const u = users[p.author], mine = p.author === me() || (!!p.by && p.by === me()); // TL que publicou em nome da equipe também edita/apaga
     const rx = p.reactions || {}, my = rx[me()], cnt = {};
@@ -36,7 +41,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${richText(c.text)} <small class="meta">${when(c.ts)}</small>
         ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`;
     return `<article class="card" data-id="${esc(p.id)}">
-      <div class="ch">${userLink(u)}<small>${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
+      <div class="ch">${userLink(u)}<small>${p.by && p.by !== p.author && gestao(p.author) ? `<span class="porq">por ${esc(users[p.by]?.name || "membro")}</span> · ` : ""}${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
       ${KIND_LABEL[p.kind] || p.event ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
       ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
@@ -188,6 +193,8 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
     ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
   });
+  // publicação em nome de uma Equipe/Associação (ou da própria conta da equipe): entra na Atividade da equipe
+  if (como || ["equipe", "associacao"].includes(S.me.type)) import("../atividade.js").then(m => m.logTeam(como ? como.id : S.user.uid, "post", text.slice(0, 80) || "(foto)", ref.id)).catch(() => { });
   // publicação marcando um jogo: vale como presença no ranking (do dia do jogo até 10 dias depois)
   if (extra.event && !como) import("../presenca.js").then(m => m.creditByPost(extra.event, ref.id)).catch(() => { });
   return ref.id;

@@ -104,8 +104,13 @@ export async function renderNotifs(el, _, alive) {
         const c = [...ch, ...Object.values(tlq).flat()].find(x => x.id === b.dataset.ca);
         if (["membro", "tl"].includes(c.kind)) { forgetUser(c.from); const u = await getUser(c.from); if (u?.legionario) return toast(`${u.name} é Legionário e não pode entrar em Equipes.`); }
         await acceptChancela(c.id, c); toast("Chancela aprovada.");
+        if (["membro", "tl"].includes(c.kind)) getUsers([c.from]).then(us => import("../atividade.js").then(m => m.logTeam(c.to, "membro_ok", (us[c.from]?.name || "") + (c.kind === "tl" ? " (Team Leader)" : ""), c.from))).catch(() => { });
       }
-      if (b.dataset.cd) await removeChancela(b.dataset.cd);
+      if (b.dataset.cd) {
+        const c = [...ch, ...Object.values(tlq).flat()].find(x => x.id === b.dataset.cd);
+        await removeChancela(b.dataset.cd);
+        if (c && ["membro", "tl"].includes(c.kind)) getUsers([c.from]).then(us => import("../atividade.js").then(m => m.logTeam(c.to, "membro_no", us[c.from]?.name || ""))).catch(() => { });
+      }
     } catch (err) { toast(errMsg(err)); }
   };
 }

@@ -374,6 +374,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
           close(); toast(msg);
         } else {
           const ref = await addDoc(collection(db, "events"), { author: owner, ...data, ts: serverTimestamp() });
+          if (["equipe", "associacao"].includes(S.me.type) || owner !== S.user.uid) import("../atividade.js").then(m => m.logTeam(owner, "evento", data.name, ref.id)).catch(() => { });
           if (data.field) import("../campos.js").then(m => m.notifyFieldFollowers(data.field, ref.id, data.name, data.fieldName)).catch(() => { });
           if (owner !== S.user.uid) notify(owner, "evtransfer", ref.id, data.name);
           close(); toast(cl ? "Clone criado! Confira na lista de eventos." : "Evento criado!");
