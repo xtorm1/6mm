@@ -221,7 +221,16 @@ function openViewer(srcs, i) {
   const apply = () => { pic.style.transform = `translate(${x}px,${y}px) scale(${z})`; lb.classList.toggle("zoom", z > 1); };
   const reset = () => { z = 1; x = 0; y = 0; apply(); };
   const show = n => { i = (n + srcs.length) % srcs.length; pic.src = srcs[i]; reset(); const c = lb.querySelector(".lbc"); if (c) c.textContent = `${i + 1} / ${srcs.length}`; };
-  const close = () => { lb.remove(); document.removeEventListener("keydown", key); };
+  // o "voltar" do celular fecha a foto (e não a página de trás): a foto ganha uma entrada própria no histórico
+  let shut = false, viaBack = false;
+  const close = () => {
+    if (shut) return; shut = true;
+    lb.remove(); document.removeEventListener("keydown", key); removeEventListener("popstate", onBack);
+    if (!viaBack && history.state?.lb) history.back();
+  };
+  const onBack = () => { viaBack = true; close(); };
+  history.pushState({ ...(history.state || {}), lb: 1 }, "");
+  addEventListener("popstate", onBack);
   const key = e => { if (e.key === "Escape") close(); if (many && e.key === "ArrowRight") show(i + 1); if (many && e.key === "ArrowLeft") show(i - 1); };
   document.addEventListener("keydown", key);
   lb.onclick = e => {
