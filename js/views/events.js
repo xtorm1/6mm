@@ -113,7 +113,7 @@ export async function renderEvents(el, _, alive, one = null) {
         ${chamadaBtn(ev, mine)}
         ${mine ? `<button class="ghost" data-award="${esc(ev.id)}">Premiar destaques</button>` : ""}
         ${mine ? `<button class="x" data-del="${esc(ev.id)}">Apagar</button>` : `<button class="x" data-rep="${esc(ev.id)}/${esc(ev.author)}">Denunciar</button>`}
-        ${mine ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Duplicar</button>` : ""}
+        ${mine ? `<button class="ghost" data-clone="${esc(ev.id)}" title="Criar um evento igual, com outra data">⧉ Clonar</button>` : ""}
       </div></article>`;
   };
   const draw = () => {
@@ -228,7 +228,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
   const ed = !!ev, upd = ed && !cl, st = upd ? toDate(ev.start) : null, en = upd ? toDate(ev.end) : null;
   const old = ed ? (ev.covers || []).filter(Boolean) : [];
   const v = k => esc(ed ? ev[k] || "" : "");
-  modal(cl ? "Duplicar evento" : ed ? "Editar evento" : "Novo evento", `<form>
+  modal(cl ? "Clonar evento" : ed ? "Editar evento" : "Novo evento", `<form>
     ${cl ? '<p class="recbox" style="margin:0 0 12px"><b>Cópia do evento</b><span>Está tudo igual ao original. Escolha a <b>nova data</b> e ajuste o que quiser antes de criar.</span></p>' : ""}
     ${S.admin ? `<fieldset class="ownf"><legend>Organizador (só admin)</legend>
       <div id="owncur" class="meta" style="margin:0 0 6px"></div>
@@ -264,7 +264,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
         <div class="magg">${MAG_CLS.map(([k, l]) => `<div class="magrow"><b>${l}</b><label>Magazines<input name="mg_${k}" type="number" min="0" max="99" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.n ?? "" : "")}"></label><label>BBs por mag.<input name="mb_${k}" type="number" min="0" max="9999" inputmode="numeric" value="${esc(ed ? ev.briefing?.mags?.[k]?.bb ?? "" : "")}"></label></div>`).join("")}</div></fieldset>
     </details>
     ${ed && going.length ? `<label class="row" style="justify-content:flex-start"><input type="checkbox" name="warn" checked style="width:auto"> Avisar os ${going.length} confirmado${going.length === 1 ? "" : "s"} sobre a alteração</label>` : ""}
-    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${cl ? "Criar cópia" : ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
+    <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${cl ? "Criar clone" : ed ? "Salvar alterações" : "Criar evento"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), w = b.querySelector("#cityw");
     if (fm.team) { teamNote(fm, roles); fm.team.addEventListener("change", () => teamNote(fm, roles)); }
     // admin: escolher a Equipe/Associação dona do evento (criar em nome dela ou transferir)
