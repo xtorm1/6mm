@@ -43,7 +43,7 @@ export const eventMedal = (key, evName = "") => { const m = EVENT_MEDALS[key] ||
 
 // Medalhas automáticas por número de publicações
 export function postMedal(n) {
-  const tiers = [[500, "platina", "500 publicações"], [100, "ouro", "100 publicações"], [50, "prata", "50 publicações"], [10, "bronze", "10 publicações"], [1, "bronze", "Primeira publicação"]];
+  const tiers = [[500, "platina", "500 publicações"], [100, "ouro", "100 publicações"], [50, "prata", "50 publicações"], [10, "bronze", "10 publicações"]];
   const t = tiers.find(x => n >= x[0]); if (!t) return "";
   return medal("posts", TIER[t[1]][1], t[2], TIER[t[1]][0]);
 }
@@ -106,11 +106,19 @@ export function eventsMedal(n) {
   const t = tiers.find(x => n >= x[0]); if (!t) return "";
   return medal("eventos", TIER[t[1]][1], t[2], TIER[t[1]][0]);
 }
-// Recrutador: pessoas que entraram no 6mm pelo link de convite
+// Recrutador: pessoas que entraram no 6mm pelo link de convite (só a medalha do nível atual)
+// bronze 1–50, prata 51–200, ouro acima de 200
 export function recruiterMedal(n) {
-  const tiers = [[25, "ouro", "Recrutador: 25 convidados"], [10, "prata", "Recrutador: 10 convidados"], [3, "bronze", "Recrutador: 3 convidados"], [1, "bronze", "Primeiro convidado"]];
-  const t = tiers.find(x => n >= x[0]); if (!t) return "";
-  return medal("recruta", TIER[t[1]][1], t[2], TIER[t[1]][0]);
+  if (!n) return "";
+  const t = n > 200 ? "ouro" : n > 50 ? "prata" : "bronze";
+  return medal("recruta", TIER[t][1], `Recrutador · ${n} convidado${n === 1 ? "" : "s"}`, TIER[t][0]);
+}
+// Organizador de Eventos: jogos já realizados que o operador organizou (Operação ou Jogo Aberto)
+// bronze 1–10, prata 11–30, ouro acima de 30 (só a do nível atual); tocar abre a lista de eventos
+export function organizerMedal(n) {
+  if (!n) return "";
+  const t = n > 30 ? "ouro" : n > 10 ? "prata" : "bronze";
+  return `<button class="medbtn" data-act="orgev" aria-label="Ver eventos organizados">${medal("eventos", TIER[t][1], `Organizador · ${n} evento${n === 1 ? "" : "s"}`, TIER[t][0])}</button>`;
 }
 export const completeMedal = () => medal("completo", "#3b4321", "Perfil completo", "#cdb98d");
 // Temporada: os 3 mais assíduos do ano em cada divisão (Operações / Jogos Abertos)

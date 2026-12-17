@@ -5,7 +5,7 @@ import {
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, getUser, getUsers, forgetUser, avatar, userLink, typeChip, opChips, TYPES, SOCIAIS, safeUrl, img, VERIF } from "../ui.js";
 import { followState, requestFollow, followOpen, acceptFollow, cancelFollow, unfollow, countOf, chancelasOf, chancelaState, requestChancela, removeChancela, chId, KINDS, notify, report, syncTLMembers, syncMemberFollows } from "../data.js";
-import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, eventsMedal, recruiterMedal, completeMedal, seasonMedal, PATCH_ICON } from "../medals.js";
+import { eventMedal, postMedal, veteranMedal, brasao, BRASAO_CORES, EVENT_MEDALS, organizerMedal, recruiterMedal, completeMedal, seasonMedal, PATCH_ICON } from "../medals.js";
 import { mountPosts } from "./feed.js";
 import { productCard } from "./products.js";
 const adminDeleteProfile = id => import("./admin.js").then(m => m.adminDeleteProfile(id));
@@ -28,6 +28,9 @@ export async function renderProfile(el, id, alive) {
     getDocs(query(collection(db, "awards"), where("to", "==", id), limit(100))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => []),
     countOf(query(collection(db, "users"), where("invitedBy", "==", id))).catch(() => 0)
   ]);
+  // eventos organizados pelo operador (para a medalha de Organizador e a lista ao tocar nela)
+  const orgEvs = u.type === "operador" ? await getDocs(query(collection(db, "events"), where("author", "==", id), limit(500))).then(s => s.docs.map(x => ({ id: x.id, ...x.data() }))).catch(() => []) : [];
+  const orgFeitos = orgEvs.filter(e => (e.start?.toMillis?.() || 0) < Date.now()).length;
   if (!alive()) return;
 
   // vínculos (chancelas aprovadas)
@@ -156,7 +159,7 @@ export async function renderProfile(el, id, alive) {
     }
     if (t === "armeiro" || u.armeiro) body += `<h3 class="sub">Armeiro das Equipes</h3>${plist(V.armeiroDe)}${d.armserv ? `<div class="card" style="margin-top:10px"><b>Serviços de armeiro</b><p class="txt" style="margin:4px 0 0">${esc(d.armserv)}</p></div>` : ""}`;
     // medalhas e brasões
-    const auto = [postMedal(nPosts || 0), eventsMedal(u.evCount || 0), recruiterMedal(nRec || 0), done ? completeMedal() : "", veteranMedal(u.createdAt?.toMillis?.())].join("");
+    const auto = [postMedal(nPosts || 0), organizerMedal(orgFeitos), recruiterMedal(nRec || 0), done ? completeMedal() : "", veteranMedal(u.createdAt?.toMillis?.())].join("");
     const ev = awards.filter(a => a.kind === "temporada").sort((a, b) => b.ano - a.ano || a.pos - b.pos).map(a => seasonMedal(a.pos, a.div, a.ano)).join("") + awards.filter(a => a.kind === "evento").map(a => eventMedal(a.medal, a.eventName)).join("");
     const br = awards.filter(a => a.kind === "brasao").map(a => brasao(a.team, a.title, a.color, a.photo)).join("");
     // ordem: descrição › insígnias e conquistas › vínculos (Team Leader, membros…)
@@ -201,6 +204,7 @@ export async function renderProfile(el, id, alive) {
     const a = b.dataset.act;
     try {
       if (a === "membros") { const h = $("#membros", el); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("flash"); setTimeout(() => h.classList.remove("flash"), 1600); } return; }
+      if (a === "orgev") return orgList(u, orgEvs);
       if (a === "followers") { if (full) followersModal(id, u); return; }
       if (a === "follow") {
         if (t === "equipe" && !u.private) { await followOpen(id); toast(`Agora você e ${u.name} se seguem.`); }
@@ -368,4 +372,14 @@ async function followersModal(id, u) {
     } catch (e) { b.querySelector("#fcm").textContent = errMsg(e); }
   });
   return close;
+}
+
+// lista de eventos organizados (medalha de Organizador)
+async function orgList(u, evs) {
+  const { DIVS, divOf } = await import("../presenca.js");
+  const teams = await getUsers([...new Set(evs.map(e => e.team).filter(Boolean))]);
+  const now = Date.now(), l = [...evs].sort((a, b) => (b.start?.toMillis?.() || 0) - (a.start?.toMillis?.() || 0));
+  const feitos = l.filter(e => e.start.toMillis() < now).length;
+  modal(`Eventos organizados · ${u.callsign || u.name}`, `<p class="meta" style="margin:0 0 8px"><b>${feitos}</b> realizado${feitos === 1 ? "" : "s"} (contam para a medalha)${l.length > feitos ? ` · ${l.length - feitos} agendado${l.length - feitos === 1 ? "" : "s"}` : ""}.</p>
+    <div class="orgl">${l.map(e => `<a href="#evento/${esc(e.id)}"><b>${esc(e.name)}</b><small>${DIVS[divOf(e)]} · ${e.start.toDate().toLocaleDateString("pt-BR")}${e.team && teams[e.team] ? ` · em nome de ${esc(teams[e.team].name)}` : ""}${e.start.toMillis() >= now ? ' · <span class="chip o">agendado</span>' : ""}</small></a>`).join("") || '<p class="meta">Nenhum evento.</p>'}</div>`);
 }
