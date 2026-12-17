@@ -4,13 +4,14 @@ import { S, track, isType } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, safeUrl, ytEmbed, avatar, VERIF, SHARE_ICON, shareLink } from "../ui.js";
 import { notify, report } from "../data.js";
 import { MGR, myStores, canManageStore } from "../stores.js";
+import { hit, watchViews, fillStats, statsLine, stAttr } from "../adstats.js";
 
 const brl = v => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export function productCard(p, store) {
   const mine = canManageStore(p.author);
   const link = safeUrl(p.link);
-  return `<article class="card prod" data-pid="${esc(p.id)}"><button class="pshare2" data-shprod="${esc(p.id)}" aria-label="Compartilhar anúncio" title="Compartilhar anúncio">${SHARE_ICON}</button>
+  return `<article class="card prod" data-pid="${esc(p.id)}" data-st="${esc(stAttr("product", p.id, p.author))}"><button class="pshare2" data-shprod="${esc(p.id)}" aria-label="Compartilhar anúncio" title="Compartilhar anúncio">${SHARE_ICON}</button>
     ${p.media?.length ? `<div class="pics" style="margin:-14px -14px 10px">${p.media.map(m => img(m, "", p.title)).join("")}</div>` : ""}
     ${p.oldPrice > p.price ? `<span class="promo">PROMOÇÃO −${Math.round((1 - p.price / p.oldPrice) * 100)}%</span>` : ""}
     <p class="price">${p.oldPrice > p.price ? `<s>${brl(p.oldPrice)}</s> ` : ""}${brl(p.price)}</p><h3>${esc(p.title)}</h3>
@@ -19,11 +20,22 @@ export function productCard(p, store) {
     ${ytEmbed(p.video)}
     <div class="row" style="justify-content:space-between;align-items:center"><small class="meta">${when(p.ts)}</small>
       <span>${link ? `<a class="pri" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">Comprar</a>` : ""}
-      ${mine ? `<button class="ghost" data-editprod="${esc(p.id)}">Editar</button> <button class="x" data-delprod="${esc(p.id)}">Apagar</button>` : `<button class="x" data-repprod="${esc(p.id)}/${esc(p.author)}">Denunciar</button>`}</span></div>
+      ${mine ? `<button class="ghost" data-editprod="${esc(p.id)}">Editar</button> <button class="x" data-delprod="${esc(p.id)}">Apagar</button>` : `<button class="ghost" data-intprod="${esc(p.id)}">💬 Tenho interesse</button> <button class="x" data-repprod="${esc(p.id)}/${esc(p.author)}">Denunciar</button>`}</span></div>
+    ${mine ? statsLine("product", p.id) : ""}
   </article>`;
 }
 
-export const shareProduct = (p, store) => shareLink(p.title + " · 6mm Market", `🛒 ${p.title} · ${brl(p.price)}${p.oldPrice > p.price ? ` (antes ${brl(p.oldPrice)})` : ""}${store ? `\n${store.name}` : ""}\nVeja no 6mm Market:`, `#market/produto/${p.id}`, p.media?.[0]);
+export const shareProduct = (p, store) => (hit(stAttr("product", p.id, p.author), "shares"), shareLink(p.title + " · 6mm Market", `🛒 ${p.title} · ${brl(p.price)}${p.oldPrice > p.price ? ` (antes ${brl(p.oldPrice)})` : ""}${store ? `\n${store.name}` : ""}\nVeja no 6mm Market:`, `#market/produto/${p.id}`, p.media?.[0]));
+// "Tenho interesse" em produto: abre a conversa com a loja já com a mensagem e conta para as estatísticas
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-intprod]"); if (!b) return;
+  const card = b.closest("[data-st]"), [, id, owner] = (card?.dataset.st || "").split("/"); if (!owner) return;
+  if (!S.user) return; // visitante: o app pede para entrar
+  hit(card.dataset.st, "interest");
+  const t = card.querySelector("h3")?.textContent || "seu produto", pr = card.querySelector(".price")?.textContent.trim() || "";
+  try { sessionStorage.setItem("6mm:draft:" + owner, `Olá! Tenho interesse em "${t}"${pr ? ` (${pr})` : ""} que vi no 6mm Market. Ainda está disponível?`); } catch { }
+  location.hash = "#msg/" + owner;
+});
 
 // Market: duas seções, Lojistas e Armeiros (Operador que também é armeiro conta como Armeiro)
 const sideOf = u => u?.type === "armeiro" || (u?.type === "operador" && u?.armeiro) ? "armeiro" : "loja";
@@ -68,6 +80,7 @@ export async function renderProducts(el, arg, alive) {
     const uf = S.me.uf, near = p => uf && users[p.author]?.uf === uf ? 0 : 1;
     let v = all.filter(p => sideOf(users[p.author]) === side).sort((a, b) => near(a) - near(b)); // do seu estado primeiro (mantém a ordem por data)
     if (filt === "fav") v = v.filter(p => favs.has(p.author));
+    queueMicrotask(() => { watchViews($("#plist", el)); fillStats($("#plist", el)); });
     $("#plist", el).innerHTML = v.map(p => productCard(p, users[p.author])).join("") ||
       `<div class="empty"><h3>Nada por aqui</h3><p>${filt === "fav" ? `Favorite ${side === "loja" ? "lojas" : "armeiros"} no perfil deles para ver os anúncios aqui.` : `Nenhum anúncio de ${side === "loja" ? "loja" : "armeiro"} ainda.`}</p></div>`;
   };
@@ -84,6 +97,7 @@ export async function renderProducts(el, arg, alive) {
       if (!p) return toast("Este anúncio não existe mais.");
       const sd = sideOf(users[p.author]); if (sd !== side) { side = sd; draw(); people().catch(() => { }); }
       history.replaceState(null, "", side === "armeiro" ? "#market/armeiros" : "#market");
+      hit(stAttr("product", p.id, p.author), "opens");
       modal(p.title, `<div class="prodone">${productCard(p, users[p.author])}</div>`, bx => bx.addEventListener("click", e => {
         if (e.target.closest("[data-shprod]")) shareProduct(p, users[p.author]);
         const r = e.target.closest("[data-repprod]"); if (r) { const [ref, tg] = r.dataset.repprod.split("/"); report("product", ref, tg); }

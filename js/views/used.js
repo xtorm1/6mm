@@ -2,6 +2,7 @@
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, limit, getDocs, serverTimestamp, Timestamp } from "../fb.js";
 import { S } from "../state.js";
 import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, linkify, SHARE_ICON, shareLink } from "../ui.js";
+import { hit, watchViews, fillStats, statsLine, stAttr } from "../adstats.js";
 import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
 import { report } from "../data.js";
 
@@ -51,15 +52,16 @@ export function mountUsed(box, alive, openId = "") {
       if (q) v = v.filter(a => norm(`${a.title} ${a.brand || ""} ${a.desc || ""}`).includes(q));
     }
     v = [...v].sort(f.sort === "low" ? (a, b) => a.price - b.price : f.sort === "high" ? (a, b) => b.price - a.price : (a, b) => (b.ts?.toMillis?.() || 0) - (a.ts?.toMillis?.() || 0));
+    queueMicrotask(() => { watchViews($("#ulist")); fillStats($("#ulist")); });
     $("#ulist").innerHTML = v.map(card).join("") || `<div class="empty"><h3>${f.meus ? "Você não tem anúncios" : "Nada encontrado"}</h3><p>${f.meus ? "Toque em <b>+ Anunciar</b> para vender um equipamento." : "Tente mudar os filtros ou escolher Todo o Brasil."}</p></div>`;
   };
   const card = a => {
     const left = daysLeft(a), venc = left <= 0;
-    return `<div class="ucw"><button class="ushare" data-ush="${esc(a.id)}" aria-label="Compartilhar anúncio" title="Compartilhar anúncio">${SHARE_ICON}</button><button class="card ucard" data-u="${esc(a.id)}">
+    return `<div class="ucw" data-st="${esc(stAttr("used", a.id, a.author))}"><button class="ushare" data-ush="${esc(a.id)}" aria-label="Compartilhar anúncio" title="Compartilhar anúncio">${SHARE_ICON}</button><button class="card ucard" data-u="${esc(a.id)}">
       <div class="upic">${a.media?.[0] ? img(a.media[0], "", a.title) : '<span>📦</span>'}${a.status !== "disponivel" ? `<em class="ust ${a.status}">${ST[a.status]}</em>` : venc ? '<em class="ust vencido">Vencido</em>' : ""}</div>
       <b class="price">${brl(a.price)}</b><span class="ut">${esc(a.title)}</span>
       <small>${esc(COND[a.cond] || "")}${a.trade ? " · 🔁 troca" : ""}</small><small>📍 ${esc(loc(a))}</small>
-      ${f.meus ? `<small class="${left <= 7 ? "uexp" : ""}">${venc ? "Vencido — renove" : `Vence em ${left} dia${left === 1 ? "" : "s"}`}</small>` : ""}</button></div>`;
+      ${f.meus ? `<small class="${left <= 7 ? "uexp" : ""}">${venc ? "Vencido — renove" : `Vence em ${left} dia${left === 1 ? "" : "s"}`}</small>` : ""}${a.author === S.user?.uid ? statsLine("used", a.id) : ""}</button></div>`;
   };
 
   async function load() {
@@ -101,18 +103,19 @@ export function mountUsed(box, alive, openId = "") {
   return { add: () => usedForm(null, load) };
 }
 
-const shareUsed = a => shareLink(a.title + " · 6mm Market", `📦 ${a.title} · ${brl(a.price)}\n${COND[a.cond] || ""}${a.trade ? " · aceita troca" : ""} · 📍 ${loc(a)}\nVeja o anúncio no 6mm Market:`, `#market/usados/${a.id}`, a.media?.[0]);
+const shareUsed = a => (hit(stAttr("used", a.id, a.author), "shares"), shareLink(a.title + " · 6mm Market", `📦 ${a.title} · ${brl(a.price)}\n${COND[a.cond] || ""}${a.trade ? " · aceita troca" : ""} · 📍 ${loc(a)}\nVeja o anúncio no 6mm Market:`, `#market/usados/${a.id}`, a.media?.[0]));
 
 function detail(a, seller, reload) {
-  const mineAd = a.author === S.user.uid, left = daysLeft(a);
+  const mineAd = a.author === S.user?.uid, left = daysLeft(a);
+  hit(stAttr("used", a.id, a.author), "opens");
   const n = Math.min((a.media || []).length, 4);
-  modal(a.title, `${n ? `<div class="pics n${n}" style="margin:0 0 10px">${a.media.slice(0, 4).map(m => img(m, "", a.title)).join("")}</div>` : ""}
+  modal(a.title, `<div data-st="${esc(stAttr("used", a.id, a.author))}">${n ? `<div class="pics n${n}" style="margin:0 0 10px">${a.media.slice(0, 4).map(m => img(m, "", a.title)).join("")}</div>` : ""}
     <p class="price" style="font-size:24px;margin:0">${brl(a.price)}</p>
     <p class="meta" style="margin:2px 0 8px"><span class="chip">${esc(CATS[a.cat] || "")}</span><span class="chip">${esc(COND[a.cond] || "")}</span>${a.trade ? '<span class="chip o">🔁 Aceita troca</span>' : ""}${a.status !== "disponivel" ? `<span class="chip ust-${a.status}">${ST[a.status]}</span>` : ""}</p>
     ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(a.fps)}` : ""}</p>` : ""}
     ${a.desc ? `<p class="txt">${linkify(a.desc)}</p>` : ""}
     <p class="meta">📍 ${esc(loc(a))} · anunciado ${when(a.ts)}${mineAd ? ` · ${left > 0 ? `vence em ${left} dia${left === 1 ? "" : "s"}` : "vencido"}` : ""}</p>
-    ${seller ? userLink(seller) : ""}
+    ${seller ? userLink(seller) : ""}${mineAd ? statsLine("used", a.id) : ""}</div>
     <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${mineAd ? `
       <button class="pri" data-x="renew">↻ Renovar (+${DIAS} dias)</button>
       ${a.status !== "disponivel" ? '<button class="ghost" data-x="disponivel">Disponível</button>' : ""}
@@ -122,11 +125,13 @@ function detail(a, seller, reload) {
       : `${a.status !== "vendido" ? '<button class="pri" data-x="chat">💬 Tenho interesse</button>' : ""}<button class="x" data-x="rep">Denunciar</button>`}
       <button class="ghost" data-x="share" style="display:inline-flex;align-items:center;gap:6px">${SHARE_ICON} Compartilhar</button>
       ${S.admin && !mineAd ? '<button class="x" data-x="del">Apagar (admin)</button>' : ""}</div>`, (b, close) => {
+    fillStats(b);
     b.onclick = async e => {
       const x = e.target.closest("[data-x]")?.dataset.x; if (!x) return;
       const ref = doc(db, "used", a.id);
       try {
         if (x === "chat") {
+          hit(stAttr("used", a.id, a.author), "interest");
           try { sessionStorage.setItem("6mm:draft:" + a.author, `Olá! Tenho interesse no seu anúncio "${a.title}" (${brl(a.price)}) no 6mm. Ainda está disponível?`); } catch { }
           close(); location.hash = "#msg/" + a.author; return;
         }

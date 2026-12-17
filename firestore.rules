@@ -336,6 +336,27 @@ service cloud.firestore {
       allow update: if active() && resource.data.user == uid() && onlyKeys(['status', 'acceptedAt']) && request.resource.data.status == 'accepted';
       allow delete: if signed() && (resource.data.store == uid() || resource.data.user == uid() || isAdmin());
     }
+    // ---------- estatísticas dos anúncios (só sobem de 1 em 1; visitantes sem conta também contam) ----------
+    function adOwner(kind, ref) {
+      return kind == 'product' ? get(/databases/$(database)/documents/products/$(ref)).data.author
+        : get(/databases/$(database)/documents/used/$(ref)).data.author;
+    }
+    function stInc(f, k) { return !(f in k) || request.resource.data[f] == resource.data.get(f, 0) + 1; }
+    match /adstats/{id} {
+      allow read: if signed() && (resource.data.owner == uid() || isAdmin() || isStoreMgr(resource.data.owner));
+      allow create: if request.resource.data.kind in ['product', 'used'] && id == request.resource.data.kind + '_' + request.resource.data.ref
+        && request.resource.data.keys().size() == 4
+        && request.resource.data.keys().hasOnly(['kind', 'ref', 'owner', 'views', 'opens', 'clicks', 'shares', 'interest'])
+        && request.resource.data.get('views', 1) == 1 && request.resource.data.get('opens', 1) == 1 && request.resource.data.get('clicks', 1) == 1
+        && request.resource.data.get('shares', 1) == 1 && request.resource.data.get('interest', 1) == 1
+        && request.resource.data.owner == adOwner(request.resource.data.kind, request.resource.data.ref);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().size() == 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'opens', 'clicks', 'shares', 'interest'])
+        && stInc('views', request.resource.data.diff(resource.data).affectedKeys()) && stInc('opens', request.resource.data.diff(resource.data).affectedKeys())
+        && stInc('clicks', request.resource.data.diff(resource.data).affectedKeys()) && stInc('shares', request.resource.data.diff(resource.data).affectedKeys())
+        && stInc('interest', request.resource.data.diff(resource.data).affectedKeys());
+    }
+
     match /products/{id} {
       allow read: if true; // modo visitante: aberto para leitura
       // a própria loja/armeiro, ou um operador administrador anunciando em nome dela

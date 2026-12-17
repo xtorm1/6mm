@@ -198,7 +198,7 @@ export async function renderProfile(el, id, alive) {
     getDocs(query(pq, orderBy("ts", "desc"), limit(30))).then(s => alive() && list.set(s.docs.map(x => ({ id: x.id, ...x.data() }))))
       .catch(e => { if (alive()) $("#uposts", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });
     if ($("#uprods", el)) getDocs(query(collection(db, "products"), where("author", "==", id), orderBy("ts", "desc"), limit(30)))
-      .then(s => { if (alive()) $("#uprods", el).innerHTML = s.docs.map(x => productCard({ id: x.id, ...x.data() }, u)).join("") || '<p class="meta">Nenhum produto.</p>'; })
+      .then(s => { if (!alive()) return; $("#uprods", el).innerHTML = s.docs.map(x => productCard({ id: x.id, ...x.data() }, u)).join("") || '<p class="meta">Nenhum produto.</p>'; import("../adstats.js").then(m => { m.watchViews($("#uprods", el)); m.fillStats($("#uprods", el)); }); })
       .catch(e => { if (alive()) $("#uprods", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });
   }
 

@@ -164,7 +164,7 @@ function askLogin(msg) {
 // no modo visitante, botões de interação pedem login em vez de agir
 const BLOCK = ['article [data-pick]', "[data-emo]", "[data-cm]", "[data-go]", '[data-act]:not([data-act="shareprof"]):not([data-act="membros"]):not([data-act="orgev"])', "[data-del]", "[data-delcm]", "[data-delpost]", "[data-delprod]",
   "[data-edit]", "[data-editpost]", "[data-award]", "[data-rep]", "[data-repprod]", "[data-fa]", "[data-fd]", "[data-ch]", "[data-ca]", "[data-cd]", "[data-rev]", "[data-gedit]", "[data-gdel]",
-  "[data-gadd]", "[data-newev]", "#ne", "#np", "#nf", "#fe", "#fd", '[data-x="chat"]', '[data-x="rep"]', "[data-revdel]"].join(",");
+  "[data-gadd]", "[data-newev]", "#ne", "#np", "#nf", "#fe", "#fd", '[data-x="chat"]', '[data-x="rep"]', "[data-intprod]", "[data-revdel]"].join(",");
 document.addEventListener("click", e => {
   if (!S.visitor) return;
   const b = e.target.closest?.(BLOCK); if (!b || b.closest(".hero")) return;
