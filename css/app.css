@@ -671,3 +671,5 @@ h4.nivel{margin:14px 0 6px;font:800 15px/1.2 "Barlow Condensed",sans-serif;text-
 .quemvai[data-who]:hover,.quemvai[data-who]:focus-visible{background:rgba(255,107,26,.1);outline:none}
 .quemvai .vermais{color:#ff6b1a;font-size:18px}
 .chip.pres{background:#3c9a3a;color:#fff}.chip.falt{background:#c0392b;color:#fff}
+
+a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;padding:10px 16px;border:1px solid var(--line);border-radius:12px;font-weight:600}

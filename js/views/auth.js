@@ -75,6 +75,7 @@ export function renderLogin(el) {
       <div class="hevs" id="hevs" hidden></div>
       ${S.visitor ? "" : '<button class="explore" id="explore">👀 Só quero dar uma olhada →</button>'}
       <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
+      <p class="meta" style="text-align:center;margin:18px 0 0"><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
     </section>`;
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = mode === b.dataset.m ? null : b.dataset.m; draw(); $("#ef", el)?.e.focus(); });
     heroData(el);
@@ -207,7 +208,7 @@ export function renderOnboarding(el, ok = false) {
     <form id="of"><div class="types">${Object.entries(TYPES).map(([k, l]) => `<label><input type="radio" name="type" value="${k}" required>${l}<small>${TYPE_DESC[k]}</small></label>`).join("")}</div>
     <div id="fields"><p class="meta">Escolha um tipo para continuar.</p></div>
     <details style="margin-bottom:12px"><summary>✅ Você deu ciência das <b>Normas da comunidade</b> (rever)</summary><ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol></details>
-    <label class="terms"><input type="checkbox" name="terms" required><span>${esc(TERMS)}</span></label>
+    <label class="terms"><input type="checkbox" name="terms" required><span>${esc(TERMS)} Leia a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
     <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri">Criar perfil</button></div></form></div>`;
   const f = $("#of", el);
   f.addEventListener("change", e => { if (e.target.name === "type") { $("#fields", el).innerHTML = profileFields(e.target.value); bindCityPicker(f); } });
