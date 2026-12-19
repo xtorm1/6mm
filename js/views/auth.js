@@ -124,7 +124,7 @@ function profileFields(type, u = {}, d = {}) {
   const soc = d.socials || {};
   let html = `<label>${nameLbl}<input name="name" required minlength="2" maxlength="60" value="${esc(u.name || "")}"></label>
     ${type === "operador" ? `<label>Codinome / callsign (opcional)<input name="callsign" maxlength="30" placeholder="Ex.: Urutau 1, Ghost, Bravo" value="${esc(u.callsign || "")}"></label>` : ""}
-    <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*" ${type === "operador" && !u.photo ? "required" : ""}></label>
+    <label>${photoLbl}${u.photo ? `<span class="av" style="display:inline-grid;margin:6px 0">${img(u.photo)}</span>` : ""}<input type="file" name="photo" accept="image/*"></label>
     <fieldset><legend>${LOC_REQ.includes(type) ? `Localização ${{ equipe: "da Equipe", associacao: "da Associação", lojista: "da loja" }[type]}` : "Localização (opcional)"}</legend>
       <label>Estado<select name="uf" ${LOC_REQ.includes(type) ? "required" : ""}>${ufOptions(u.uf || "")}</select></label>
       <label>Cidade<span class="citw"></span></label>
@@ -139,7 +139,7 @@ function profileFields(type, u = {}, d = {}) {
       <p class="meta" style="margin:6px 0 8px">Ganha o selo de Armeiro, pode publicar produtos e serviços e se vincular como armeiro de Equipes.</p>
       <label>Serviços de armeiro (opcional)<textarea name="armserv" rows="2" maxlength="600" placeholder="Ex.: manutenção, upgrade de gearbox, ajuste de hop-up">${esc(d.armserv || "")}</textarea></label>
       <label>Contato para serviços (opcional)<input name="contact" maxlength="120" value="${esc(d.contact || "")}"></label></fieldset>
-    <fieldset><legend>Classes (escolha uma ou mais)</legend>${cb("classes", CLASSES, d.classes || [])}</fieldset>
+    <fieldset><legend>Classes (uma ou mais · pode escolher depois)</legend>${cb("classes", CLASSES, d.classes || [])}</fieldset>
     <fieldset><legend>Especialidades</legend>${cb("specs", SPECS.filter(s => s !== "Team Leader"), d.specs || [])}
       <p class="meta" style="margin-top:8px">Team Leader: peça a chancela no perfil da sua Equipe. Ela aparece aqui depois de aprovada.</p></fieldset>
     <label>Sobre você<textarea name="bio" rows="3" maxlength="600">${esc(d.bio || "")}</textarea></label>`;
@@ -147,10 +147,10 @@ function profileFields(type, u = {}, d = {}) {
     <label style="margin:8px 0 0">Recado para quem quer entrar (opcional)<input name="recruitMsg" maxlength="160" placeholder="Ex.: treinos aos sábados, precisa de equipamento próprio" value="${esc(d.recruitMsg || "")}"></label></fieldset>
     <label>Sobre a Equipe<textarea name="bio" rows="3" maxlength="800">${esc(d.bio || "")}</textarea></label>`;
   if (type === "associacao") html += `
-    <label>Missão<textarea name="mission" rows="3" maxlength="800" required>${esc(d.mission || "")}</textarea></label>
+    <label>Missão<textarea name="mission" rows="3" maxlength="800">${esc(d.mission || "")}</textarea></label>
     <label>Quadro diretivo (um por linha: Cargo: Nome)<textarea name="board" rows="4" maxlength="1200">${esc(d.board || "")}</textarea></label>`;
   if (type === "lojista" || type === "armeiro") html += `
-    <label>Descrição<textarea name="bio" rows="3" maxlength="800" required>${esc(d.bio || "")}</textarea></label>
+    <label>Descrição<textarea name="bio" rows="3" maxlength="800">${esc(d.bio || "")}</textarea></label>
     <label>Link do e-commerce (https://…)<input name="ecommerce" type="url" maxlength="300" value="${esc(d.ecommerce || "")}"></label>`;
   if (type !== "operador") html += `<label>Contato (WhatsApp, telefone ou e-mail)<input name="contact" maxlength="120" value="${esc(d.contact || "")}"></label>`;
   html += `<fieldset><legend>Redes sociais (links https://)</legend>${SOCIAIS.map(([k, l]) => `<label>${l}<input name="s_${k}" type="url" maxlength="200" value="${esc(soc[k] || "")}"></label>`).join("")}</fieldset>
@@ -180,7 +180,7 @@ async function collect(f, type, prev = {}) {
   if (type === "operador") {
     details.classes = $$('input[name="classes"]:checked', f).map(i => i.value);
     details.specs = $$('input[name="specs"]:checked', f).map(i => i.value);
-    if (!details.classes.length) throw new Error("Escolha pelo menos uma classe.");
+    // cadastro leve: classe, foto e textos podem ser completados depois (barra "Complete seu perfil")
     card.classes = details.classes; // cópia no cartão do perfil, para listas (ex.: membros da equipe)
     card.legionario = !!f.elements.legionario?.checked;
     card.armeiro = !!f.elements.armeiro?.checked;

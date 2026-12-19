@@ -673,3 +673,14 @@ h4.nivel{margin:14px 0 6px;font:800 15px/1.2 "Barlow Condensed",sans-serif;text-
 .chip.pres{background:#3c9a3a;color:#fff}.chip.falt{background:#c0392b;color:#fff}
 
 a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;padding:10px 16px;border:1px solid var(--line);border-radius:12px;font-weight:600}
+
+.agl{display:grid;gap:8px;margin:0 0 12px}.agl a.pri{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:12px}
+
+/* inscrição com Pix */
+.chip.fee{background:#1f6f43;color:#fff}
+.pgsum{margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(31,111,67,.15);font-size:14px}
+.pgbtn{margin-left:auto;padding:4px 10px;min-height:0;border-radius:99px;font-size:13px;font-weight:700;border:1px solid var(--line);background:transparent;color:var(--mute);box-shadow:none}
+.pgbtn.confirmado{background:#1f6f43;color:#fff;border-color:#1f6f43}
+.pgbtn.informado{background:#ff6b1a;color:#fff;border-color:#ff6b1a}
+.instp{padding-left:20px;margin:0 0 12px}.instp li{margin:4px 0}
+.pushc{display:flex;align-items:center;gap:12px;margin-bottom:12px}.pushc>div{flex:1}.pushc button{flex:none}

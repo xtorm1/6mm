@@ -234,6 +234,25 @@ service cloud.firestore {
     }
     function isOrganizer(e) { return evDoc(e).author == uid() || (evDoc(e).get('team', null) != null && isTeamMgr(evDoc(e).team))
       || temPerm(evDoc(e).get('team', evDoc(e).author), 'chamada') || isTL(evDoc(e).author); }
+    // endereços de push dos aparelhos (só o robô do GitHub lê, com a chave de administrador)
+    match /push/{token} {
+      allow create, update: if active() && token.size() < 400 && request.resource.data.uid == uid()
+        && request.resource.data.keys().hasOnly(['uid', 'ua', 'ts']) && str(request.resource.data.ua, 0, 120) && isNow(request.resource.data.ts);
+      // (o mesmo aparelho pode trocar de conta: quem tem o endereço passa a ser o dono)
+      allow delete: if signed() && (resource.data.uid == uid() || isAdmin());
+    }
+    // inscrição com Pix: o operador avisa que pagou; o organizador confirma (ou marca quem pagou em dinheiro)
+    match /pagamentos/{id} {
+      allow read: if signed() && (resource.data.uid == uid() || isOrganizer(resource.data.ev) || isAdmin());
+      allow create: if active() && id == request.resource.data.ev + '_' + request.resource.data.uid
+        && request.resource.data.keys().hasOnly(['ev', 'uid', 'status', 'by', 'ts']) && isNow(request.resource.data.ts)
+        && ((request.resource.data.uid == uid() && request.resource.data.status == 'informado')
+            || (isOrganizer(request.resource.data.ev) && request.resource.data.status == 'confirmado'));
+      allow update: if active() && isOrganizer(resource.data.ev) && request.resource.data.status in ['informado', 'confirmado']
+        && request.resource.data.ev == resource.data.ev && request.resource.data.uid == resource.data.uid;
+      allow delete: if signed() && (isOrganizer(resource.data.ev) || (resource.data.uid == uid() && resource.data.status == 'informado') || isAdmin());
+    }
+
     match /presencas/{id} {
       allow read: if true;
       allow create: if active() && presBase(id) && (
@@ -443,7 +462,7 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.from == uid() && owner != uid() && request.resource.data.read == false
         && request.resource.data.keys().hasOnly(['from', 'type', 'ref', 'text', 'ts', 'read'])
         && request.resource.data.type in ['follow_req', 'follow_ok', 'reaction', 'comment', 'mention_post', 'mention_comment', 'share',
-             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok', 'dmloja', 'dmpela', 'campoev']
+             'chancela_req', 'chancela_ok', 'award', 'rsvp', 'evedit', 'product', 'fav', 'dm', 'convite', 'review', 'evtransfer', 'fieldtransfer', 'presenca', 'falta', 'proposta', 'propok', 'propno', 'evteam', 'gestor', 'gestorok', 'dmloja', 'dmpela', 'campoev', 'funcao', 'pixinfo', 'pixok']
         && str(request.resource.data.ref, 0, 200) && str(request.resource.data.text, 0, 140) && isNow(request.resource.data.ts);
     }
   }

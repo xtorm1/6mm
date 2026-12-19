@@ -11,3 +11,7 @@ export const firebaseConfig = {
 
 // Chave do site do reCAPTCHA v3 para o App Check (pública). Vazia = App Check desligado.
 export const appCheckKey = "";
+
+// Chave pública de Web Push (Firebase › Configurações do projeto › Cloud Messaging › Certificados push da Web).
+// Vazia = notificações no celular desligadas.
+export const vapidKey = "";

@@ -1,0 +1,31 @@
+# Avisos no celular: a cada ~5 minutos, envia as notificações novas do 6mm (Firebase Cloud Messaging).
+# Usa o mesmo segredo FIREBASE_SERVICE_ACCOUNT das regras. Grátis em repositório público.
+name: Avisos no celular
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency: { group: push, cancel-in-progress: false }
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "js/views/notifs.js\n.github/push", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Preparar
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$SA" ] || { echo "::warning::Falta o segredo FIREBASE_SERVICE_ACCOUNT"; exit 0; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          cd .github/push && npm i --silent --no-audit --no-fund
+      - name: Enviar
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: '[ -f "$RUNNER_TEMP/sa.json" ] && node .github/push/enviar.mjs || true'
+      - name: Apagar a chave do servidor
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

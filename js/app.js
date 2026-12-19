@@ -99,6 +99,7 @@ function startGlobal() {
   const me = S.user.uid;
   let unread = 0, reqs = 0, chs = 0, first = true;
   const upd = () => { S.counts.notif = unread + reqs + chs; drawNav(); };
+  import("./push.js").then(m => m.refreshPush()).catch(() => { });
   S.global.push(onSnapshot(query(collection(db, "notifications", me, "items"), where("read", "==", false), limit(100)), s => {
     unread = s.size; upd();
     if (!first && S.me?.notif !== false && "Notification" in window && Notification.permission === "granted" && document.hidden) {

@@ -96,7 +96,7 @@ export async function renderEvents(el, _, alive, one = null) {
       ${covers.length ? `<div class="covers ${covers.length === 1 ? "one" : ""}">${covers.map(c => img(c, "", "Capa do evento")).join("")}</div>` : ""}
       <span class="datebox">${esc(fmtRange(ev.start, ev.end))}</span>${ev.uf ? ` <span class="chip">${ev.city ? `${esc(ev.city)}/${esc(ev.uf)}` : esc(UF_NOMES[ev.uf] || ev.uf)}</span>` : ""}
       <h3>${esc(ev.name)}</h3>
-      <span class="chip div-${divOf(ev)}">${DIVS[divOf(ev)]}</span>
+      <span class="chip div-${divOf(ev)}">${DIVS[divOf(ev)]}</span>${ev.pix?.valor ? ` <span class="chip fee">💰 ${Number(ev.pix.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>` : ""}
       ${ev.field ? `<a class="chip evtag" href="#campo/${esc(ev.field)}">🏞️ ${esc(ev.fieldName || "Campo")}</a>` : ""}
       ${ev.team ? `<div class="evorg">${userLink(users[ev.author])}<span class="meta">organiza em nome de</span>${userLink(users[ev.team])}</div>` : userLink(users[ev.author])}
       <p style="margin:8px 0">${esc(ev.address)} · <a href="${esc(safeUrl(ev.maps) || mapsUrl(ev.address))}" target="_blank" rel="noopener">Abrir no Google Maps</a></p>
@@ -108,6 +108,8 @@ export async function renderEvents(el, _, alive, one = null) {
         ${ev.briefing && !one ? `<button class="ghost" data-brief="${esc(ev.id)}">📋 + Informações</button>` : ""}
         <button class="ghost" data-share="${esc(ev.id)}">Compartilhar</button>
         <button class="ghost" data-story="${esc(ev.id)}" title="Gerar imagem para story">📲 Story</button>
+        ${!past ? `<button class="ghost" data-cal="${esc(ev.id)}" title="Adicionar à agenda do celular">📅 Agenda</button>` : ""}
+        ${ev.pix?.chave && going ? `<button class="pri" data-pix="${esc(ev.id)}">💰 Pagar inscrição</button>` : ""}
         ${one ? "" : `<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="#evento/${esc(ev.id)}">📷 Álbum</a>`}
         ${mine ? `<button class="ghost" data-edit="${esc(ev.id)}">Editar</button>` : ""}
         ${chamadaBtn(ev, canChamada(ev, roles))}
@@ -189,6 +191,8 @@ export async function renderEvents(el, _, alive, one = null) {
           bt.set(ref, { ts: serverTimestamp() });
           if (!mine.includes(id)) { bt.update(uref, { evCount: increment(1), going: arrayUnion(id), evLast: id }); S.me.going = [...mine, id]; S.me.evCount = (S.me.evCount || 0) + 1; }
           await bt.commit(); notify(ev?.author, "rsvp", id, ev?.name);
+          // evento com inscrição: já mostra como pagar
+          if (ev?.pix?.chave) setTimeout(() => import("../pix.js").then(m => m.payModal(ev)), 300);
         }
         forgetUser(me);
         await loadRsvps(); draw();
@@ -197,6 +201,8 @@ export async function renderEvents(el, _, alive, one = null) {
       if (b.dataset.clone) { const x = evs.find(y => y.id === b.dataset.clone); if (canManage(x, roles)) eventForm(x, [], true, roles); }
       if (b.dataset.edit) { const ev = evs.find(x => x.id === b.dataset.edit); if (canManage(ev, roles)) eventForm(ev, rsvps[ev.id] || [], false, roles); }
       if (b.dataset.newev) eventForm(null, [], false, roles);
+      if (b.dataset.pix) { const x = evs.find(y => y.id === b.dataset.pix); if (x) import("../pix.js").then(m => m.payModal(x)); return; }
+      if (b.dataset.cal) { const x = evs.find(y => y.id === b.dataset.cal); if (x) import("../agenda.js").then(m => m.addToCalendar(x)); return; }
       if (b.dataset.who) { const x = evs.find(y => y.id === b.dataset.who); if (x) import("../confirmados.js").then(m => m.openConfirmados(x, rsvps[x.id] || [], canChamada(x, roles))); return; }
       if (b.dataset.chamada) { const x = evs.find(y => y.id === b.dataset.chamada); if (x) openChamada(x, rsvps[x.id] || []); }
       if (b.dataset.brief) { const x = evs.find(y => y.id === b.dataset.brief); if (x) modal("📋 + Informações · " + x.name, briefHtml(x.briefing) + '<div class="row"><button class="pri" data-close>Fechar</button></div>'); }
@@ -255,6 +261,12 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
     <label>Capa: imagem 2${ed ? " (trocar ou adicionar, opcional)" : ""}<input name="c2" type="file" accept="image/*"></label>
     ${ed && old[1] ? '<label class="row" style="justify-content:flex-start"><input type="checkbox" name="rm2" style="width:auto"> Remover a imagem 2</label>' : ""}
     <label>Vídeo (link do YouTube, opcional)<input name="v" type="url" maxlength="300" value="${v("video")}"></label>
+    <fieldset><legend>💰 Inscrição com Pix (opcional)</legend>
+      <div class="row" style="justify-content:stretch;margin:0;gap:10px"><label style="flex:1">Valor (R$)<input name="pxv" type="number" min="0" step="0.01" inputmode="decimal" value="${ev?.pix?.valor ?? ""}" placeholder="Ex.: 35"></label>
+      <label style="flex:2">Quem recebe<input name="pxn" maxlength="25" value="${esc(ev?.pix?.nome || "")}" placeholder="Nome no banco"></label></div>
+      <label>Chave Pix<input name="pxk" maxlength="77" value="${esc(ev?.pix?.chave || "")}" placeholder="E-mail, chave aleatória, CPF/CNPJ ou +55 celular"></label>
+      <label>Observação (opcional)<input name="pxo" maxlength="80" value="${esc(ev?.pix?.obs || "")}" placeholder="Ex.: inclui água e almoço"></label>
+      <p class="meta" style="margin:-4px 0 0">A chave fica visível para quem abrir o evento. Prefira e-mail ou chave aleatória em vez do CPF. O app gera o "Pix copia e cola" com o valor.</p></fieldset>
     <details class="brief-f" ${ed && ev.briefing ? "open" : ""}><summary><b>📋 + Informações (opcional)</b> mapa tático, regras, cronograma e FPS</summary>
       ${ed && ev.briefing?.map ? `<span class="covprev">${img(ev.briefing.map, "", "Mapa tático atual")}</span>` : ""}
       <label>Mapa tático (imagem)${ed && ev.briefing?.map ? " — envie outra só se quiser trocar" : ""}<input type="file" name="bm" accept="image/*"></label>
@@ -345,6 +357,7 @@ function eventForm(ev = null, going = [], cl = false, roles = { member: new Set(
         const data = {
           name: f.n.value.trim(), desc: f.d.value.trim(), address: f.a.value.trim(), uf: f.uf.value, city: (f.city?.value || "").trim(), maps: safeUrl(f.m.value),
           start: Timestamp.fromDate(start), end: end ? Timestamp.fromDate(end) : null, covers: covers.filter(Boolean).slice(0, 2), video: safeUrl(f.v.value),
+          pix: f.pxk.value.trim() && Number(f.pxv.value) > 0 ? { valor: Math.round(Number(f.pxv.value) * 100) / 100, chave: f.pxk.value.trim(), nome: f.pxn.value.trim(), obs: f.pxo.value.trim(), cidade: (f.city?.value || "").trim() } : null,
           tipo: f.tipo.value === "operacao" ? "operacao" : "aberto", field: f.fld.value || null, fieldName: f.fld.value ? f.fld.selectedOptions[0].textContent.replace(/ \(.*\)$/, "") : ""
         };
         // briefing

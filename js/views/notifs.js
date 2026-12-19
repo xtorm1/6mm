@@ -28,6 +28,9 @@ const TXT = {
   dmloja: n => `escreveu para a conta que você atende: “${n.text}”. Responda em Mensagens, no bloco dela.`,
   dmpela: n => `respondeu pela loja: “${n.text}”`,
   campoev: n => `marcou um novo jogo num campo que você segue: ${n.text}`,
+  funcao: n => `definiu sua função na equipe: ${n.text}`,
+  pixinfo: n => `avisou que pagou a inscrição de ${n.text}. Confirme na lista de confirmados.`,
+  pixok: n => `confirmou o pagamento da sua inscrição em ${n.text}. ✅`,
   gestor: n => `convidou você para administrar ${n.text}. Aceite no perfil dela para anunciar em nome dela no Market.`,
   gestorok: n => `aceitou administrar ${n.text}. Agora pode anunciar em nome dela no Market.`,
   presenca: n => `confirmou sua presença em ${n.text}. Conta para o ranking de assiduidade! 🎯`,
@@ -39,7 +42,7 @@ const TXT = {
   dm: n => `enviou uma mensagem: “${n.text}”`
 };
 const LINK = n => ({
-  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, evtransfer: "#evento/" + n.ref, fieldtransfer: "#campo/" + n.ref, evedit: "#evento/" + n.ref, presenca: "#evento/" + n.ref, gestor: "#perfil/" + n.ref, campoev: "#evento/" + n.ref, dmloja: "#msg/" + n.ref, dmpela: "#msg/" + n.ref, gestorok: "#perfil/" + n.ref, proposta: "#eventos", propok: n.ref ? "#evento/" + n.ref : "#eventos", propno: "#eventos", evteam: "#evento/" + n.ref, falta: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref, review: "#perfil/" + n.ref,
+  reaction: "#post/" + n.ref, comment: "#post/" + n.ref, mention_post: "#post/" + n.ref, mention_comment: "#post/" + n.ref, share: "#post/" + n.ref, rsvp: "#evento/" + n.ref, funcao: "#perfil/" + n.ref, pixinfo: "#evento/" + n.ref, pixok: "#evento/" + n.ref, evtransfer: "#evento/" + n.ref, fieldtransfer: "#campo/" + n.ref, evedit: "#evento/" + n.ref, presenca: "#evento/" + n.ref, gestor: "#perfil/" + n.ref, campoev: "#evento/" + n.ref, dmloja: "#msg/" + n.ref, dmpela: "#msg/" + n.ref, gestorok: "#perfil/" + n.ref, proposta: "#eventos", propok: n.ref ? "#evento/" + n.ref : "#eventos", propno: "#eventos", evteam: "#evento/" + n.ref, falta: "#evento/" + n.ref, product: "#market", convite: "#perfil/" + n.ref, review: "#perfil/" + n.ref,
   dm: "#msg/" + n.from, award: "#perfil/" + S.user.uid, chancela_req: "#alertas", chancela_ok: "#perfil/" + n.from
 }[n.type] || "#perfil/" + n.from);
 
@@ -51,7 +54,7 @@ export async function notifText(n) {
 export async function renderNotifs(el, _, alive) {
   const me = S.user.uid;
   el.innerHTML = `<div class="col"><div class="sec"><div><h2>Alertas</h2><p>Pedidos e notificações.</p></div></div>
-    <div id="reqs"></div>
+    <div id="pushbox"></div><div id="reqs"></div>
     <h3 class="sub">Notificações</h3><div class="card" id="nl" style="padding:0"><p class="meta" style="padding:12px">Carregando…</p></div>
     <p class="meta" style="margin-top:12px">Avisos no navegador: ative em Perfil › Editar perfil. Notificações com o app fechado (push) exigem o plano Blaze do Firebase.</p></div>`;
 
@@ -82,6 +85,8 @@ export async function renderNotifs(el, _, alive) {
         q => { tlq[team] = q.docs.map(x => ({ id: x.id, ...x.data() })).filter(c => c.kind === "membro" && c.from !== me); drawReqs(); }, () => { }));
     })).catch(() => { });
 
+  // avisos no celular (push)
+  import("../push.js").then(m => { const box = $("#pushbox", el); if (!box) return; const draw = () => { box.innerHTML = m.pushCard(); }; draw(); m.bindPushCard(box, draw); }).catch(() => { });
   track(onSnapshot(query(collection(db, "notifications", me, "items"), orderBy("ts", "desc"), limit(80)), async s => {
     const ns = s.docs.map(d => ({ id: d.id, ...d.data() }));
     const us = await getUsers(ns.map(n => n.from));
