@@ -690,12 +690,8 @@ a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;co
 .ulink .porq{display:block;font-size:13px;margin-top:2px}
 .ch small{flex:none}
 
-/* rodapé das Normas (feed, eventos, market e entrada) */
-#normasft .pill{display:inline-block;background:rgba(18,21,14,.82);border-radius:12px;padding:8px 12px}
-#normasft{text-align:center;font-size:13px;color:#ebe7da;padding-top:4px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-#normasft a{color:#ff8a3d;font-weight:700}
-#normasft{display:block}#normasft[hidden]{display:none}
-#normasft{line-height:1.5}
-
-body:has(#normasft:not([hidden])) #view{padding-bottom:12px}
-@media(min-width:720px){#normasft{padding-bottom:60px}}
+/* aviso das Normas no topo (feed, eventos, market e entrada) */
+#normasft{display:block;text-align:center;font-size:11px;line-height:1.4;color:#ebe7da;padding:6px 12px 0;text-shadow:0 1px 2px #000}
+#normasft[hidden]{display:none}
+#normasft a{color:#ff8a3d;font-weight:700;text-decoration:none}
+body:has(#normasft:not([hidden])) #view{padding-top:8px}
