@@ -227,10 +227,16 @@ export function ytId(url) {
 export const ytEmbed = url => {
   const id = ytId(url); if (!id) return "";
   const short = /\/shorts\//.test(String(url));
-  return `<div class="video ytlite${short ? " short" : ""}" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"><button type="button" class="ytplay" data-yt="${id}" aria-label="Assistir vídeo"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.6 8.6 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.6 8.6 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.6 8.6 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#f00"/><path d="M27 34V14l18 10z" fill="#fff"/></svg></button></div>`;
+  return `<div class="video ytlite${short ? " short" : ""}" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"><button type="button" class="ytplay" data-yt="${id}" aria-label="Assistir vídeo"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.6 8.6 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.6 8.6 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.6 8.6 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#f00"/><path d="M27 34V14l18 10z" fill="#fff"/></svg></button></div><a class="ytout" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">▶ Assistir no YouTube</a>`;
 };
 // primeiro link do YouTube num texto (posts): vira o vídeo dentro do 6mm
-export const ytFromText = t => { const m = String(t || "").match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}\S*/); return m ? ytEmbed(m[0]) : ""; };
+const YT_RE = /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}\S*/;
+export const ytLinkIn = t => (String(t || "").match(YT_RE) || [""])[0];
+export const ytFromText = t => { const l = ytLinkIn(t); return l ? ytEmbed(l) : ""; };
+// tira do texto o link que já virou vídeo (o vídeo aparece embaixo)
+export const ytStrip = t => { const l = ytLinkIn(t); return l ? String(t).replace(l, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : t; };
+// remove o rastreio "si=" que o YouTube põe nos links compartilhados
+export const ytClean = t => String(t || "").replace(/(https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/\S*?)([?&])si=[\w-]+&?/g, (m, a, sep) => a + (m.endsWith("&") ? sep : "")).replace(/(youtu(?:\.be|be\.com)\/\S*?)[?&](\s|$)/g, "$1$2");
 document.addEventListener("click", e => {
   const b = e.target.closest?.("[data-yt]"); if (!b) return;
   e.preventDefault(); e.stopPropagation();

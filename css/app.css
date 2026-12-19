@@ -684,3 +684,8 @@ a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;co
 .pgbtn.informado{background:#ff6b1a;color:#fff;border-color:#ff6b1a}
 .instp{padding-left:20px;margin:0 0 12px}.instp li{margin:4px 0}
 .pushc{display:flex;align-items:center;gap:12px;margin-bottom:12px}.pushc>div{flex:1}.pushc button{flex:none}
+
+.ytout{display:inline-block;margin:-2px 0 8px;font-size:13px;color:var(--mute);text-decoration:none}
+.ytout:hover{color:inherit}
+.ulink .porq{display:block;font-size:13px;margin-top:2px}
+.ch small{flex:none}

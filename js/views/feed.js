@@ -4,7 +4,7 @@ import {
   serverTimestamp, writeBatch, deleteField, increment, startAfter, Timestamp, arrayUnion
 } from "../fb.js";
 import { S, track } from "../state.js";
-import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange, ytFromText } from "../ui.js";
+import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange, ytFromText, ytStrip, ytClean } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } from "../mention.js";
 
@@ -41,10 +41,10 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     const cmRow = c => `<p><a href="#perfil/${esc(c.author)}"><b>${esc(displayName(users[c.author]))}</b></a> ${richText(c.text)} <small class="meta">${when(c.ts)}</small>
         ${c.author === me() || mine || S.admin ? `<button class="x" data-delcm="${esc(p.id)}/${esc(c.id)}">apagar</button>` : ""}</p>`;
     return `<article class="card" data-id="${esc(p.id)}">
-      <div class="ch">${userLink(u)}<small>${p.by && p.by !== p.author && gestao(p.author) ? `<span class="porq">por ${esc(users[p.by]?.name || "membro")}</span> · ` : ""}${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
+      <div class="ch">${userLink(u, { after: p.by && p.by !== p.author && gestao(p.author) ? `<span class="porq">por ${esc(users[p.by]?.name || "membro")}</span>` : "" })}<small>${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
       ${KIND_LABEL[p.kind] || p.event ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
-      ${p.text ? `<p class="txt">${richText(p.text)}</p>` : ""}
+      ${ytStrip(p.text) ? `<p class="txt">${richText(ytStrip(p.text))}</p>` : ""}
       ${ytFromText(p.text)}
       ${pics(p.media)}
       ${p.shareOf ? `<div class="shared">${sh ? `<div class="ch">${userLink(users[sh.author])}<small>${when(sh.ts)}</small></div>${sh.text ? `<p class="txt">${richText(sh.text)}</p>` : ""}${ytFromText(sh.text)}${pics(sh.media)}<a href="#post/${esc(sh.id)}" class="meta">Ver publicação original</a>` : '<p class="meta">Publicação original indisponível.</p>'}</div>` : ""}
@@ -188,7 +188,7 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
   const como = extra.como?.id && extra.como.id !== S.user.uid ? extra.como : null; // admin ou Team Leader (conferido nas regras)
   await setDoc(ref, {
     author: como ? como.id : S.user.uid, authorType: como ? como.type : S.me.type, ...(como ? { by: S.user.uid } : {}),
-    text: text.slice(0, 3000), media, shareOf: shareOf || null,
+    text: ytClean(text).slice(0, 3000), media, shareOf: shareOf || null,
     visibility: !como && S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
     ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
     ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
@@ -340,14 +340,14 @@ function editPost(p, done) {
         const before = new Set([...String(p.text || "").matchAll(/\]\(([A-Za-z0-9]{6,64})\)/g)].map(x => x[1]));
         const { text, ids } = encodeMentions(f.t, raw);
         const evName = f.ev.value ? f.ev.selectedOptions[0].textContent.replace(/^📷\s*/, "") : "";
-        const np = { text, tags: tagsOf(text), media, kind: KINDS_POST[f.k.value] ? f.k.value : deleteField(), edited: serverTimestamp(),
+        const np = { text: ytClean(text), tags: tagsOf(text), media, kind: KINDS_POST[f.k.value] ? f.k.value : deleteField(), edited: serverTimestamp(),
           event: f.ev.value || deleteField(), eventName: f.ev.value ? evName.slice(0, 120) : deleteField() };
         await updateDoc(doc(db, "posts", p.id), np);
         dropMedia([...rm]);
         if ((f.ev.value || "") !== (p.event || "")) import("../presenca.js").then(async m => { await m.dropPostCredit(p.event, p.id); if (f.ev.value) m.creditByPost(f.ev.value, p.id); }).catch(() => { });
         ids.filter(u => !before.has(u) && u !== S.user.uid).forEach(u => notify(u, "mention_post", p.id, ""));
         close(); toast("Publicação atualizada!");
-        done({ text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true, event: f.ev.value || undefined, eventName: f.ev.value ? evName : undefined });
+        done({ text: np.text, tags: np.tags, media, kind: KINDS_POST[f.k.value] ? f.k.value : undefined, edited: true, event: f.ev.value || undefined, eventName: f.ev.value ? evName : undefined });
       } catch (err) { toast(errMsg(err)); btn.disabled = false; btn.textContent = "Salvar"; }
     };
   });
