@@ -43,7 +43,7 @@ function itemForm(it, done) {
   modal(ed ? "Editar equipamento" : "Adicionar equipamento", `<form>
     <label>Tipo<select name="cat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === it.cat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Nome / modelo<input name="nm" maxlength="80" required value="${esc(it.name || "")}" placeholder="Ex.: M4 CQB Tokyo Marui"></label>
-    <label>FPS com BBs 0,20 g (réplicas)<input name="fps" maxlength="40" inputmode="numeric" value="${esc(it.fps || "")}" placeholder="Ex.: 380"><small class="meta">Medido no cronógrafo com BBs de 0,20 g.</small></label>
+    <label>FPS (réplicas)<input name="fps" maxlength="40" inputmode="numeric" value="${esc(it.fps || "")}" placeholder="Ex.: 380"><small class="meta">Medido no cronógrafo com BBs de 0,20 g.</small></label>
     <label>Detalhes (upgrades, marca, cor…)<input name="desc" maxlength="200" value="${esc(it.desc || "")}"></label>
     ${it.photo ? `<span class="covprev" style="max-width:160px">${img(it.photo, "", "")}</span>` : ""}
     <label>Foto${it.photo ? " (envie outra só para trocar)" : " (opcional)"}<input type="file" name="photo" accept="image/*"></label>
