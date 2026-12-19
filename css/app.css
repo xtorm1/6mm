@@ -689,5 +689,3 @@ a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;co
 .ytout:hover{color:inherit}
 .ulink .porq{display:block;font-size:13px;margin-top:2px}
 .ch small{flex:none}
-.locp{display:flex;gap:8px}.locp select{flex:1;min-width:0}.locp select[hidden]{display:none}
-.ugrid .locp{display:contents}

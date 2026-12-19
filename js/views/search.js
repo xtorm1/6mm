@@ -10,7 +10,7 @@ export async function renderSearch(el, _, alive) {
     <div class="sec"><div><h2>Buscar</h2><p>Encontre equipes, operadores, associações, lojas e armeiros.</p></div></div>
     <input id="sq" type="search" placeholder="Digite o nome…" aria-label="Buscar pelo nome" autocomplete="off">
     <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES), ["campos", "🏞️ Campos"]].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <label id="locw" style="margin-top:10px">Localização${locPicker("loc")}</label>
+    <label id="locw" style="margin-top:10px">Estado${locPicker("loc", { all: "Todo o Brasil e exterior" })}</label>
     <label id="recw" class="inline" style="display:none;margin:8px 0 0"><input type="checkbox" id="rec"> Só equipes <b>recrutando</b></label>
     <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
   const col = collection(db, "users");

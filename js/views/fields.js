@@ -24,7 +24,7 @@ export async function renderFields(el, _, alive) {
   let uf = S.me.uf && S.me.uf !== "EX" ? "u:" + S.me.uf : "";
   el.innerHTML = `<p style="margin:0 0 10px"><a href="#eventos">← Eventos</a></p>
     <div class="sec"><div><h2>Campos de jogo</h2><p>Onde a gente joga: fotos, regras da casa e os eventos de cada campo.</p></div>${canField() ? '<button class="pri" id="nf">+ Campo</button>' : ""}</div>
-    <label>Local${locPicker("fuf", { value: uf })}</label>
+    <label>Estado${locPicker("fuf", { all: "Todo o Brasil e exterior", value: uf })}</label>
     <div class="grid" id="flist"><p class="meta">Carregando…</p></div>`;
   let all = [];
   const draw = () => {

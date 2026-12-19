@@ -59,17 +59,9 @@ export async function loadCities(uf) {
 
 export const ufOptions = sel => `<option value="">Escolha…</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}" ${u === sel ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}<option value="EX" ${sel === "EX" ? "selected" : ""}>Fora do Brasil</option>`;
 
-// Filtro de local em 2 passos (mais curto que a lista com todos os estados):
-// 1º a região; depois, se quiser, o estado dentro dela. Valor: "" | "r:Região" | "u:UF"
-export function locPicker(id, { all = "Todo o Brasil e exterior", exterior = true, value = "" } = {}) {
-  const reg = value[0] === "u" ? regionOf(value.slice(2)) : value.slice(2);
-  const regs = [...Object.keys(UFS), ...(exterior ? ["Exterior"] : [])];
-  return `<span class="locp" id="${id}"><select data-lr aria-label="Região"><option value="">${all}</option>${regs.map(r => `<option value="${r}" ${r === reg ? "selected" : ""}>${r}</option>`).join("")}</select>
-    <select data-lu aria-label="Estado" ${UFS[reg] ? "" : "hidden"}>${ufsOf(reg, value)}</select></span>`;
+// Filtro de local: uma lista só, com os estados em ordem alfabetica. Valor: "" | "u:UF"
+export function locPicker(id, { all = "Todo o Brasil", exterior = true, value = "" } = {}) {
+  const ufs = Object.keys(UF_NOMES).filter(u => u !== "EX").sort((a, b) => UF_NOMES[a].localeCompare(UF_NOMES[b], "pt-BR"));
+  return `<select class="locp" id="${id}" aria-label="Estado"><option value="">${all}</option>${ufs.map(u => `<option value="u:${u}" ${"u:" + u === value ? "selected" : ""}>${UF_NOMES[u]}</option>`).join("")}${exterior ? `<option value="u:EX" ${value === "u:EX" ? "selected" : ""}>Fora do Brasil</option>` : ""}</select>`;
 }
-const ufsOf = (reg, value = "") => UFS[reg] ? `<option value="">Todos os estados</option>${UFS[reg].map(u => `<option value="${u}" ${"u:" + u === value ? "selected" : ""}>${UF_NOMES[u]}</option>`).join("")}` : "";
-export function bindLocPicker(box, onChange) {
-  const r = box.querySelector("[data-lr]"), u = box.querySelector("[data-lu]");
-  r.onchange = () => { u.innerHTML = ufsOf(r.value); u.hidden = !UFS[r.value]; onChange(r.value ? "r:" + r.value : ""); };
-  u.onchange = () => onChange(u.value ? "u:" + u.value : r.value ? "r:" + r.value : "");
-}
+export function bindLocPicker(sel, onChange) { sel.onchange = () => onChange(sel.value); }
