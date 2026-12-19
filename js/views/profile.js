@@ -191,7 +191,7 @@ export async function renderProfile(el, id, alive) {
   const pk = x => ({ "Médico": "medico", "Engenheiro": "engenheiro", "Comunicante": "comunicante", "Navegador": "navegador", "Inteligência": "inteligencia", "Team Leader": "tl" }[x] || String(x).toLowerCase());
   const patches = t === "operador" && canSee ? [...(d.classes || []).map(c => [c, "cls"]), ...specs.map(x => [x, x === "Team Leader" ? "tl" : "spec"])] : [];
   const team = t === "operador" && V.equipes.length ? people[V.equipes[0]] : null;
-  if (mine) btns.push(`<a class="ghost btnlink" href="privacidade.html" target="_blank" rel="noopener">🔒 Privacidade</a>`);
+  if (mine) btns.push(`<a class="ghost btnlink" href="#" data-normas>📜 Normas</a>`, `<a class="ghost btnlink" href="privacidade.html" target="_blank" rel="noopener">🔒 Privacidade</a>`);
   // gestão da equipe (a própria equipe, Team Leaders e admin): histórico de quem fez o quê em nome dela
   if (["equipe", "associacao"].includes(t) && S.user && (id === S.user.uid || S.admin || V.tls.some(c => c.from === S.user.uid)))
     btns.push(`<button class="ghost" data-act="atividade">📜 Atividade da equipe</button>`);

@@ -153,7 +153,7 @@ export function enterVisitor() {
   if (!$("#visitbar")) {
     const bar = document.createElement("div");
     bar.id = "visitbar"; bar.className = "wrap visitbar";
-    bar.innerHTML = `<span>👀 Você está vendo o 6mm como <b>visitante</b>.</span><a class="pri" href="#entrar">Entrar ou criar conta</a>`;
+    bar.innerHTML = `<span>👀 Você está vendo o 6mm como <b>visitante</b>.</span><a href="#" data-normas style="font-size:13px">📜 Normas</a><a class="pri" href="#entrar">Entrar ou criar conta</a>`;
     view.before(bar);
   }
   if (!location.hash || location.hash === "#entrar") location.hash = "#feed"; else route();

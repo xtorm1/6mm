@@ -37,6 +37,12 @@ export const NORMAS = [
   "Perfis que violarem estas normas podem ser excluídos pela administração."
 ];
 
+// Normas sempre à mão: qualquer elemento com data-normas abre a lista
+export function openNormas() {
+  modal("📜 Normas da comunidade", `<ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol><div class="row"><button class="pri" data-close>Entendi</button></div>`);
+}
+document.addEventListener("click", e => { const a = e.target.closest?.("[data-normas]"); if (!a) return; e.preventDefault(); openNormas(); });
+
 // ---------- mensagens rápidas ----------
 export function toast(msg, ms = 3200) {
   let t = $("#toast");
