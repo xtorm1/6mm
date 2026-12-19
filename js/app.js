@@ -158,7 +158,26 @@ export function enterVisitor() {
   }
   if (!location.hash || location.hash === "#entrar") location.hash = "#feed"; else route();
 }
+// ADM: ver o app como um visitante, sem sair da conta (só muda a tela; nada é gravado)
+export function previewVisitor() {
+  if (!S.admin || S.visitor) return;
+  S.preview = { me: S.me, admin: S.admin, user: S.user };
+  stopGlobal(); $("#eve")?.remove(); document.querySelector(".hnote")?.remove();
+  enterVisitor();
+  const bar = $("#visitbar");
+  if (bar) bar.innerHTML = `<span>👀 <b>Pré-visualização:</b> é assim que um visitante vê o 6mm.</span><button class="pri" id="exitprev">Voltar ao ADM</button>`;
+  $("#exitprev")?.addEventListener("click", exitPreview);
+  location.hash = "#feed"; drawNav();
+}
+export function exitPreview() {
+  const p = S.preview; if (!p) return;
+  S.preview = null; S.visitor = false; $("#visitbar")?.remove();
+  S.user = auth.currentUser || p.user; S.admin = p.admin;
+  location.hash = "#admin";
+  enterApp(p.me);
+}
 function askLogin(msg) {
+  if (S.preview) { toast("Pré-visualização: aqui o visitante seria convidado a entrar ou criar conta."); return; }
   modal("Entre no 6mm", `<p>${esc(msg || "Para curtir, comentar, seguir, confirmar presença e mandar mensagens, entre ou crie sua conta. É grátis!")}</p>
     <div class="row"><button class="ghost" data-close>Agora não</button><a class="pri" href="#entrar" data-close style="display:inline-grid;place-items:center;text-decoration:none">Entrar ou criar conta</a></div>`);
 }

@@ -27,6 +27,7 @@ export async function adminDeleteProfile(uid) {
 export async function renderAdmin(el, _, alive) {
   if (!S.admin) { el.innerHTML = `<div class="empty"><h3>Acesso restrito</h3><p>Esta área é exclusiva do Administrador.</p></div>`; return; }
   el.innerHTML = `<div class="sec"><div><h2>Administração</h2><p>Estatísticas do app, denúncias e moderação de perfis.</p></div><button class="pri" id="shst" disabled style="display:inline-flex;align-items:center;gap:6px">${SHARE_ICON} Compartilhar números</button></div>
+    <div class="card prevc" style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div style="flex:1"><b>👀 Ver como visitante</b><p class="meta" style="margin:2px 0 0">Veja o 6mm como quem não tem conta, sem sair da sua. Volte pelo botão no topo.</p></div><button class="ghost" id="asvis">Ver</button></div>
     <div class="kpis" id="k"><p class="meta">Calculando…</p></div>
     <div class="card"><h3 class="sub" style="margin-top:0">Perfis por tipo</h3><div class="bars" id="bt"></div></div>
     <h3 class="sub">Localização de Equipes, Associações e Lojas</h3>
@@ -69,6 +70,7 @@ export async function renderAdmin(el, _, alive) {
     $("#rp", el).innerHTML = rs.length ? `<table><tbody>${rs.map(r => `<tr><td><b>${esc(r.reason)}</b><br><small class="meta">${esc(r.kind)} · ${when(r.ts)} · por ${esc(us[r.by]?.name || "?")}</small>${r.details ? `<br>${esc(r.details)}` : ""}</td>
       <td>${us[r.target] ? userLink(us[r.target]) : ""}</td><td><a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(link(r))}">Ver</a> <button class="x" data-done="${esc(r.id)}">Resolvida</button></td></tr>`).join("")}</tbody></table>` : '<p class="meta">Nenhuma denúncia pendente.</p>';
   };
+  $("#asvis", el).onclick = () => import("../app.js").then(m => m.previewVisitor());
   loadReports().catch(e => { $("#rp", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; });
 
   // perfis
