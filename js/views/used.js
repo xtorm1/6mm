@@ -3,7 +3,7 @@ import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where
 import { S } from "../state.js";
 import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, linkify, SHARE_ICON, shareLink } from "../ui.js";
 import { hit, watchViews, fillStats, statsLine, stAttr } from "../adstats.js";
-import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
+import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker, locPicker, bindLocPicker } from "../geo.js";
 import { report } from "../data.js";
 
 const DIAS = 40;
@@ -27,7 +27,7 @@ export function mountUsed(box, alive, openId = "") {
       <input id="uq" type="search" placeholder="Buscar: M4, Glock, colete…" aria-label="Buscar nos usados">
       <div class="ugrid">
         <select id="ucat" aria-label="Categoria"><option value="">Todas as categorias</option>${Object.entries(CATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-        <select id="uwhere" aria-label="Local"><option value="">Todo o Brasil</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}</optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}" ${"u:" + u === f.where ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select>
+        ${locPicker("uwhere", { all: "Todo o Brasil", exterior: false, value: f.where })}
         <select id="ucond" aria-label="Condição"><option value="">Qualquer condição</option>${Object.entries(COND).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
         <input id="umax" type="number" min="0" inputmode="numeric" placeholder="Preço até (R$)" aria-label="Preço máximo">
         <select id="usis" aria-label="Sistema" hidden><option value="">Qualquer sistema</option>${Object.keys(SIS).map(k => `<option>${k}</option>`).join("")}</select>
@@ -86,7 +86,7 @@ export function mountUsed(box, alive, openId = "") {
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
   on("#uq", "input", e => { f.q = e.target.value; draw(); });
   on("#ucat", "change", e => { f.cat = e.target.value; $("#usis").hidden = !(f.cat === "replica" || f.cat === "pistola"); draw(); });
-  on("#uwhere", "change", e => { f.where = e.target.value; draw(); });
+  bindLocPicker($("#uwhere"), v => { f.where = v; draw(); });
   on("#ucond", "change", e => { f.cond = e.target.value; draw(); });
   on("#umax", "input", e => { f.max = e.target.value; draw(); });
   on("#usis", "change", e => { f.sis = e.target.value; draw(); });

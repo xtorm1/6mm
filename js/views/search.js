@@ -2,7 +2,7 @@
 import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc, startAfter } from "../fb.js";
 import { S } from "../state.js";
 import { $, esc, errMsg, userLink, TYPES } from "../ui.js";
-import { UFS, UF_NOMES } from "../geo.js";
+import { UFS, UF_NOMES, locPicker, bindLocPicker } from "../geo.js";
 
 export async function renderSearch(el, _, alive) {
   let tf = "todos", q = "", timer = 0, seq = 0, loc = "", rec = false;
@@ -10,7 +10,7 @@ export async function renderSearch(el, _, alive) {
     <div class="sec"><div><h2>Buscar</h2><p>Encontre equipes, operadores, associações, lojas e armeiros.</p></div></div>
     <input id="sq" type="search" placeholder="Digite o nome…" aria-label="Buscar pelo nome" autocomplete="off">
     <div class="chips" id="st" style="margin-top:10px">${[["todos", "Todos"], ...Object.entries(TYPES), ["campos", "🏞️ Campos"]].map(([k, l]) => `<button data-t="${k}" class="${k === tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <label id="locw" style="margin-top:10px">Localização<select id="loc"><option value="">Todo o Brasil e exterior</option><optgroup label="Regiões">${Object.keys(UFS).map(r => `<option value="r:${r}">${r}</option>`).join("")}<option value="r:Exterior">Exterior</option></optgroup>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="u:${u}">${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    <label id="locw" style="margin-top:10px">Localização${locPicker("loc")}</label>
     <label id="recw" class="inline" style="display:none;margin:8px 0 0"><input type="checkbox" id="rec"> Só equipes <b>recrutando</b></label>
     <div class="people" id="sr"><p class="meta">Carregando…</p></div></div>`;
   const col = collection(db, "users");
@@ -98,7 +98,7 @@ export async function renderSearch(el, _, alive) {
   }
   $("#sq", el).addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); clearTimeout(timer); timer = setTimeout(run, 300); });
   $("#st", el).onclick = e => { const b = e.target.closest("button"); if (!b) return; tf = b.dataset.t; $("#recw", el).style.display = tf === "equipe" ? "block" : "none"; el.querySelectorAll("#st button").forEach(x => x.classList.toggle("on", x === b)); run(); };
-  $("#loc", el).onchange = e => { loc = e.target.value; run(); };
+  bindLocPicker($("#loc", el), v => { loc = v; run(); });
   $("#rec", el).onchange = e => { rec = e.target.checked; run(); };
   run();
 }

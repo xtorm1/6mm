@@ -3,7 +3,7 @@ import { db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where
 import { S } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, getUsers, userLink, safeUrl, mapsUrl, fmtRange, endMs, linkify, shareLink } from "../ui.js";
 import { followBtn, toggleFollow, followersCount } from "../campos.js";
-import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker } from "../geo.js";
+import { UFS, UF_NOMES, ufOptions, regionOf, bindCityPicker, locPicker, bindLocPicker } from "../geo.js";
 import { ownerBox, bindOwner } from "../owner.js";
 import { notify } from "../data.js";
 
@@ -21,23 +21,23 @@ export async function listFields() {
 }
 
 export async function renderFields(el, _, alive) {
-  let uf = S.me.uf && S.me.uf !== "EX" ? S.me.uf : "";
+  let uf = S.me.uf && S.me.uf !== "EX" ? "u:" + S.me.uf : "";
   el.innerHTML = `<p style="margin:0 0 10px"><a href="#eventos">← Eventos</a></p>
     <div class="sec"><div><h2>Campos de jogo</h2><p>Onde a gente joga: fotos, regras da casa e os eventos de cada campo.</p></div>${canField() ? '<button class="pri" id="nf">+ Campo</button>' : ""}</div>
-    <label>Estado<select id="fuf"><option value="">Todo o Brasil e exterior</option>${Object.entries(UFS).map(([r, l]) => `<optgroup label="${r}">${l.map(u => `<option value="${u}" ${u === uf ? "selected" : ""}>${u} · ${UF_NOMES[u]}</option>`).join("")}</optgroup>`).join("")}<option value="EX">Fora do Brasil</option></select></label>
+    <label>Local${locPicker("fuf", { value: uf })}</label>
     <div class="grid" id="flist"><p class="meta">Carregando…</p></div>`;
   let all = [];
   const draw = () => {
-    const l = all.filter(f => !uf || f.uf === uf);
+    const l = all.filter(f => !uf || (uf[0] === "r" ? (f.uf === "EX" ? "Exterior" : regionOf(f.uf)) === uf.slice(2) : f.uf === uf.slice(2)));
     $("#flist", el).innerHTML = l.map(f => `<a class="card fcard" href="#campo/${esc(f.id)}">
         ${f.photos?.[0] ? `<div class="fpic">${img(f.photos[0], "", f.name)}</div>` : '<div class="fpic none">🏞️</div>'}
         <b>${esc(f.name)}</b><small>${esc(locOf(f))}</small></a>`).join("")
-      || `<div class="empty"><h3>Nenhum campo ${uf ? "em " + esc(UF_NOMES[uf] || uf) : "cadastrado"}</h3><p>${canField() ? "Cadastre o campo onde sua equipe joga." : "Equipes e Associações cadastram os campos aqui."}</p></div>`;
+      || `<div class="empty"><h3>Nenhum campo ${uf ? "em " + esc(uf[0] === "u" ? UF_NOMES[uf.slice(2)] || uf.slice(2) : uf.slice(2)) : "cadastrado"}</h3><p>${canField() ? "Cadastre o campo onde sua equipe joga." : "Equipes e Associações cadastram os campos aqui."}</p></div>`;
   };
   try { all = await listFields(); } catch (e) { $("#flist", el).innerHTML = `<p class="meta">${esc(errMsg(e))}</p>`; return; }
   if (!alive()) return;
   draw();
-  $("#fuf", el).onchange = e => { uf = e.target.value; draw(); };
+  bindLocPicker($("#fuf", el), v => { uf = v; draw(); });
   $("#nf", el)?.addEventListener("click", () => fieldForm());
 }
 
