@@ -84,7 +84,7 @@ export async function route() {
     return;
   }
   const token = ++S.rt, alive = () => S.rt === token;
-  normasFooter(["", "feed", "eventos", "market"].includes(r));
+  normasFooter(["", "feed", "eventos", "market", "buscar", "perfil"].includes(r));
   drawNav();
   view.onclick = null; view.onsubmit = null; view.onchange = null;
   view.innerHTML = '<p class="meta">Carregando…</p>';
