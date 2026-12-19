@@ -28,12 +28,12 @@ export const TERMS = "Ao criar seu perfil, você declara estar ciente de que nã
 
 export const NORMAS = [
   "Respeite a Portaria nº 02-COLOG, de 26 de fevereiro de 2010, que regulamenta réplicas, simulacros de arma de fogo e armas de pressão (incluindo airsoft e paintball) no âmbito do Exército Brasileiro, bem como Normas correlatas.",
-  "Respeite todos os membros: sem ofensas, discriminação ou assédio.",
   "Airsoft é esporte: nada de conteúdo com armas de fogo reais, munição real ou incentivo à violência.",
   "Réplicas sempre com ponteira laranja ou vermelha, transportadas sem exposição.",
   "Proibido anunciar produtos ilegais ou sem procedência.",
   "Somente maiores de 18 anos.",
   "Esta é uma comunidade: cada usuário é responsável por seus atos e atitudes neste ambiente virtual.",
+  "Respeite todos os membros: sem ofensas, discriminação ou assédio.",
   "Perfis que violarem estas normas podem ser excluídos pela administração."
 ];
 
