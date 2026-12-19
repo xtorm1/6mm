@@ -691,7 +691,7 @@ a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;co
 .ch small{flex:none}
 
 /* aviso das Normas no topo (feed, eventos, market e entrada) */
-#normasft{display:block;text-align:center;font-size:11px;line-height:1.4;color:#ebe7da;padding:6px 12px 0;text-shadow:0 1px 2px #000}
+#normasft{display:block;text-align:center;font-size:13px;line-height:1.4;color:#ebe7da;padding:6px 12px 0;text-shadow:0 1px 2px #000}
 #normasft[hidden]{display:none}
 #normasft a{color:#ff8a3d;font-weight:700;text-decoration:none}
 body:has(#normasft:not([hidden])) #view{padding-top:8px}
