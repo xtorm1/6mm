@@ -24,7 +24,9 @@ const agora = admin.firestore.Timestamp.now();
 if (!cur.exists) { await cursorRef.set({ last: agora }); console.log("primeira vez: marcador criado"); process.exit(0); }
 const last = cur.data().last;
 
-const snap = await db.collectionGroup("items").where("ts", ">", last).orderBy("ts").limit(300).get();
+let snap;
+try { snap = await db.collectionGroup("items").where("ts", ">", last).orderBy("ts").limit(300).get(); }
+catch (e) { console.log("::warning::Falta o índice de 'items' › 'ts' (grupo de coleções). " + e.message); process.exit(0); }
 const novas = snap.docs.filter(d => d.ref.parent.parent?.parent?.id === "notifications");
 console.log(`${novas.length} notificações novas`);
 if (!snap.size) process.exit(0);

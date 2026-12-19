@@ -27,7 +27,7 @@ jobs:
         if: steps.chave.outputs.ok == '1'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx -y firebase-tools@13 deploy --only firestore:rules,firestore:indexes --project mm-91728 --non-interactive
+        run: npx -y firebase-tools@13 deploy --only firestore:rules --project mm-91728 --non-interactive
       - name: Apagar a chave do servidor
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
