@@ -79,11 +79,12 @@ export async function route() {
   if (S.visitor && (r === "entrar" || (r && !VISIT_OK.has(r)) || (r === "perfil" && !arg))) {
     S.rt++; drawNav(); scrollTo(0, 0);
     view.onclick = null; view.onsubmit = null; view.onchange = null;
-    renderLogin(view);
+    renderLogin(view); normasFooter(true);
     if (r !== "entrar") setTimeout(() => toast("Entre ou crie sua conta para usar essa parte do 6mm."), 200);
     return;
   }
   const token = ++S.rt, alive = () => S.rt === token;
+  normasFooter(["", "feed", "eventos", "market"].includes(r));
   drawNav();
   view.onclick = null; view.onsubmit = null; view.onchange = null;
   view.innerHTML = '<p class="meta">Carregando…</p>';
@@ -94,6 +95,8 @@ export async function route() {
 addEventListener("hashchange", route);
 
 // ---------- badges globais e notificações do navegador ----------
+// rodapé com as Normas nas telas principais e na entrada
+export function normasFooter(on) { const f = document.getElementById("normasft"); if (f) f.hidden = !on; }
 function stopGlobal() { S.global.forEach(u => { try { u(); } catch { } }); S.global = []; S.counts = { notif: 0, dm: 0 }; }
 function startGlobal() {
   const me = S.user.uid;
@@ -297,9 +300,9 @@ if (!configured) {
       // sem conta: links diretos (perfil, post, evento…) abrem no modo visitante; a tela inicial é a de entrada
       const r = location.hash.slice(1).split("/")[0];
       if (r && r !== "entrar" && (VISIT_OK.has(r) || r.startsWith("@"))) return enterVisitor();
-      nav.hidden = true; $("#quick").hidden = true; renderLogin(view); return;
+      nav.hidden = true; $("#quick").hidden = true; renderLogin(view); normasFooter(true); return;
     }
-    view.innerHTML = '<p class="meta">Entrando…</p>';
+    view.innerHTML = '<p class="meta">Entrando…</p>'; normasFooter(false);
     try {
       const [b, u, a] = await Promise.all([
         getDoc(doc(db, "banned", user.uid)), getDoc(doc(db, "users", user.uid)), getDoc(doc(db, "admins", user.uid))

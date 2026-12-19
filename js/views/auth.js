@@ -75,7 +75,7 @@ export function renderLogin(el) {
       <div class="hevs" id="hevs" hidden></div>
       ${S.visitor ? "" : '<button class="explore" id="explore">👀 Só quero dar uma olhada →</button>'}
       <div class="perks">${PERKS.map(([i, t, d]) => `<div><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
-      <p class="meta" style="text-align:center;margin:18px 0 0"><a href="#" data-normas>Normas da comunidade</a> · <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
+      <p class="meta" style="text-align:center;margin:18px 0 0"><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
     </section>`;
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = mode === b.dataset.m ? null : b.dataset.m; draw(); $("#ef", el)?.e.focus(); });
     heroData(el);
