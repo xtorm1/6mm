@@ -154,19 +154,20 @@ export async function renderProfile(el, id, alive) {
     // vínculos por tipo
     if (t === "operador") body += `<h3 class="sub">Equipe</h3>${u.legionario ? '<p><span class="chip o">Legionário</span> Joga sem equipe fixa.</p>' : plist(V.equipes)}${V.tlDe.length ? `<h3 class="sub">Team Leader de</h3>${plist(V.tlDe)}` : ""}<h3 class="sub">🎯 Assiduidade em jogos</h3><div id="assid"><p class="meta">Carregando…</p></div><h3 class="sub">🎒 Meu equipamento</h3><div id="gear"><p class="meta">Carregando…</p></div>`;
     if (t === "equipe") {
-      body += `<h3 class="sub">Team Leader</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
+      if (!hier?.ativo) body += `<h3 class="sub">Team Leader${V.tls.length > 1 ? "s" : ""}</h3>${plist(V.tls.map(c => c.from), isTeam ? i => ` <button class="x" data-rm="${esc(chId("tl", i, id))}">remover</button>` : null)}`;
       // ordem: Team Leaders, depois quem tem função, depois os demais (cada grupo em ordem alfabética)
       const ordem = i => tlSet.has(i) ? 0 : funcs[i] ? 1 : 2;
       // Equipe e Team Leaders atribuem funções; todos veem o nome da função
       const gestor = S.user && (mine || S.admin || V.tls.some(c => c.from === S.user.uid));
       const mExtra = i => `${funcs[i] ? `<span class="chip fn" title="${esc(fnMod.PERMS.filter(([k]) => funcs[i].perms?.[k]).map(([, l]) => l).join(" · "))}">${esc(funcs[i].titulo)}</span>` : ""}${gestor && i !== S.user.uid ? ` <button class="x" data-fn="${esc(i)}">${funcs[i] ? "editar função" : "atribuir função"}</button>` : ""}${isTeam ? ` <button class="x" data-br="${esc(i)}">outorgar brasão</button> <button class="x" data-rm="${esc(chId("membro", i, id))}">remover</button>` : ""}`;
-      const mIds = V.membros.map(c => c.from);
+      // sem hierarquia: o TL já aparece na seção "Team Leader", então não se repete em Membros
+      const mIds = V.membros.map(c => c.from).filter(i => hier?.ativo || !tlSet.has(i));
       const hierBtn = gestor ? ` <button class="x" data-act="hier">⚙️ ${hier ? "Editar hierarquia" : "Estabelecer hierarquia"}</button>` : "";
       if (hier?.ativo) {
         // hierarquia ligada: membros agrupados por nível (ordem alfabética dentro de cada um)
         const { hierGroups } = await import("../hierarquia.js");
-        body += `<h3 class="sub" id="membros">Membros (${V.membros.length})${hierBtn}</h3>` + hierGroups(hier, mIds, i => people[i]?.name || "").map(g => `<h4 class="nivel">${esc(g.nome)}</h4>${plist(g.ids, mExtra)}`).join("");
-      } else body += `<h3 class="sub" id="membros">Membros (${V.membros.length})${hierBtn}</h3>${plist(mIds.sort((a, b) => ordem(a) - ordem(b) || String(people[a]?.name || "").localeCompare(String(people[b]?.name || ""), "pt-BR")), mExtra)}`;
+        body += `<h3 class="sub" id="membros">Membros (${mIds.length})${hierBtn}</h3>` + hierGroups(hier, mIds, i => people[i]?.name || "").map(g => `<h4 class="nivel">${esc(g.nome)}</h4>${plist(g.ids, mExtra)}`).join("");
+      } else body += `<h3 class="sub" id="membros">${V.tls.length ? "Demais membros" : "Membros"} (${mIds.length})${hierBtn}</h3>${plist(mIds.sort((a, b) => ordem(a) - ordem(b) || String(people[a]?.name || "").localeCompare(String(people[b]?.name || ""), "pt-BR")), mExtra)}`;
       body += `<h3 class="sub">Associações</h3>${plist(V.filiadas)}`;
       body += `<h3 class="sub">Armeiros vinculados</h3>${plist(V.armeiros)}`;
     }
