@@ -14,4 +14,4 @@ export const appCheckKey = "";
 
 // Chave pública de Web Push (Firebase › Configurações do projeto › Cloud Messaging › Certificados push da Web).
 // Vazia = notificações no celular desligadas.
-export const vapidKey = "";
+export const vapidKey = "BDkdlLKUnLLbEagXWB7ugWEm22sn2vuE6IMxGfBq2kpgBhRjvb-3bIe8oKpti1fvXDd6W3EO6zdQSxWI5p3cK9k";
