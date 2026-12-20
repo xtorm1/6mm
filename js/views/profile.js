@@ -147,6 +147,7 @@ export async function renderProfile(el, id, alive) {
       ${d.mission ? `<p><b>Missão:</b> ${esc(d.mission)}</p>` : ""}
       ${d.board ? `<p><b>Quadro diretivo</b><br>${lines(d.board)}</p>` : ""}
       ${d.contact ? `<p><b>Contato:</b> ${esc(d.contact)}</p>` : ""}
+      ${t === "lojista" && d.cr ? `<p class="crline">🪪 <b>CR informado</b> · Certificado de Registro no Exército nº ${esc(d.cr)} <small>(informado pela loja)</small></p>` : ""}
       ${safeUrl(d.ecommerce) ? `<p><a class="pri" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(safeUrl(d.ecommerce))}" target="_blank" rel="noopener">Visitar loja online</a></p>` : ""}
       ${SOCIAIS.filter(([k]) => safeUrl(soc[k])).map(([k, l]) => `<a class="chip" href="${esc(safeUrl(soc[k]))}" target="_blank" rel="noopener">${l}</a>`).join(" ")}
     </div>`;

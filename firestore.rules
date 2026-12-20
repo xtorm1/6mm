@@ -366,7 +366,9 @@ service cloud.firestore {
     }
     match /used/{id} {
       allow read: if true; // modo visitante: aberto para leitura
-      allow create: if active() && verified() && request.resource.data.author == uid() && usedOk();
+      allow create: if active() && verified() && request.resource.data.author == uid() && usedOk()
+        // airsoft (longo/pistola): exige a declaração de maioridade e origem lícita (Portaria nº 02-COLOG/2010)
+        && (!(request.resource.data.cat in ['replica', 'pistola']) || request.resource.data.get('decl', false) == true);
       allow update: if active() && resource.data.author == uid() && request.resource.data.author == uid() && usedOk();
       allow delete: if signed() && (resource.data.author == uid() || isAdmin());
     }

@@ -695,3 +695,9 @@ a.btnlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;co
 #normasft[hidden]{display:none}
 #normasft a{color:#ff8a3d;font-weight:700;text-decoration:none}
 body:has(#normasft:not([hidden])) #view{padding-top:8px}
+
+/* avisos legais do Market */
+.legalbox{margin:0 0 10px;padding:9px 11px;border-radius:10px;background:rgba(255,107,26,.12);border:1px solid rgba(255,107,26,.35);font-size:13px;line-height:1.45}
+.legalnote{margin:-4px 0 12px;font-size:12px;line-height:1.4;color:#ebe7da;text-shadow:0 1px 2px #000}
+.decl{align-items:flex-start;font-size:13px;line-height:1.4}.decl input{margin-top:3px}
+.crline{margin:6px 0;font-size:14px}

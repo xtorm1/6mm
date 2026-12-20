@@ -151,7 +151,8 @@ function profileFields(type, u = {}, d = {}) {
     <label>Quadro diretivo (um por linha: Cargo: Nome)<textarea name="board" rows="4" maxlength="1200">${esc(d.board || "")}</textarea></label>`;
   if (type === "lojista" || type === "armeiro") html += `
     <label>Descrição<textarea name="bio" rows="3" maxlength="800">${esc(d.bio || "")}</textarea></label>
-    <label>Link do e-commerce (https://…)<input name="ecommerce" type="url" maxlength="300" value="${esc(d.ecommerce || "")}"></label>`;
+    <label>Link do e-commerce (https://…)<input name="ecommerce" type="url" maxlength="300" value="${esc(d.ecommerce || "")}"></label>
+    ${type === "lojista" ? `<label>Nº do CR no Exército (opcional)<input name="cr" maxlength="30" inputmode="numeric" value="${esc(d.cr || "")}" placeholder="Certificado de Registro da loja"><small class="meta">Lojas que vendem airsoft precisam ter registro no Exército. Informar o CR mostra o selo "CR informado" no seu perfil.</small></label>` : ""}`;
   if (type !== "operador") html += `<label>Contato (WhatsApp, telefone ou e-mail)<input name="contact" maxlength="120" value="${esc(d.contact || "")}"></label>`;
   html += `<fieldset><legend>Redes sociais (links https://)</legend>${SOCIAIS.map(([k, l]) => `<label>${l}<input name="s_${k}" type="url" maxlength="200" value="${esc(soc[k] || "")}"></label>`).join("")}</fieldset>
     <label class="inline"><input type="checkbox" name="private" ${u.private ? "checked" : ""}> Perfil privado</label>
@@ -186,7 +187,7 @@ async function collect(f, type, prev = {}) {
     card.armeiro = !!f.elements.armeiro?.checked;
     details.armserv = card.armeiro ? val("armserv") : "";
   }
-  for (const k of ["bio", "mission", "board", "contact", "recruitMsg"]) if (f.elements[k]) details[k] = val(k);
+  for (const k of ["bio", "mission", "board", "contact", "recruitMsg", "cr"]) if (f.elements[k]) details[k] = val(k);
   if (f.elements.ecommerce) { details.ecommerce = safeUrl(val("ecommerce")); if (val("ecommerce") && !details.ecommerce) throw new Error("O link do e-commerce precisa começar com https://"); }
   return { card, details };
 }

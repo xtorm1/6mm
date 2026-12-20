@@ -8,7 +8,7 @@ import { report } from "../data.js";
 
 const DIAS = 40;
 export const CATS = {
-  replica: "Réplica longa", pistola: "Pistola", tatico: "Equipamento tático", protecao: "Proteção",
+  replica: "Airsoft longo", pistola: "Pistola de airsoft", tatico: "Equipamento tático", protecao: "Proteção",
   vestuario: "Vestuário / camuflado", radio: "Rádio e comunicação", pecas: "Peças e upgrades", acessorios: "Acessórios"
 };
 const SIS = { AEG: "AEG", GBB: "GBB", Spring: "Spring", HPA: "HPA", Outro: "Outro" };
@@ -112,7 +112,8 @@ function detail(a, seller, reload) {
   modal(a.title, `<div data-st="${esc(stAttr("used", a.id, a.author))}">${n ? `<div class="pics n${n}" style="margin:0 0 10px">${a.media.slice(0, 4).map(m => img(m, "", a.title)).join("")}</div>` : ""}
     <p class="price" style="font-size:24px;margin:0">${brl(a.price)}</p>
     <p class="meta" style="margin:2px 0 8px"><span class="chip">${esc(CATS[a.cat] || "")}</span><span class="chip">${esc(COND[a.cond] || "")}</span>${a.trade ? '<span class="chip o">🔁 Aceita troca</span>' : ""}${a.status !== "disponivel" ? `<span class="chip ust-${a.status}">${ST[a.status]}</span>` : ""}</p>
-    ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(a.fps)}` : ""}</p>` : ""}
+    ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(/^\d+([.,]\d+)?$/.test(String(a.fps).trim()) ? a.fps + " (BBs 0,20 g)" : a.fps)}` : ""}</p>` : ""}
+    ${a.cat === "replica" || a.cat === "pistola" ? `<p class="legalbox">⚖️ <b>Antes de comprar:</b> a venda é só para maiores de 18 anos. Peça a <b>nota fiscal</b> ou o comprovante de origem lícita e guarde. No transporte, leve o airsoft desmuniciado e guardado, sem ficar à mostra (Portaria nº 02-COLOG/2010).${a.decl ? "<br>✅ O vendedor declarou ter o comprovante de origem lícita." : ""}</p>` : ""}
     ${a.desc ? `<p class="txt">${linkify(a.desc)}</p>` : ""}
     <p class="meta">📍 ${esc(loc(a))} · anunciado ${when(a.ts)}${mineAd ? ` · ${left > 0 ? `vence em ${left} dia${left === 1 ? "" : "s"}` : "vencido"}` : ""}</p>
     ${seller ? userLink(seller) : ""}${mineAd ? statsLine("used", a.id) : ""}</div>
@@ -151,10 +152,12 @@ function usedForm(a, reload) {
   const ed = !!a; a = a || {};
   const v = k => esc(a[k] ?? "");
   modal(ed ? "Editar anúncio" : "Anunciar equipamento usado", `<form>
+    <p class="legalbox">⚖️ <b>Proibido anunciar:</b> simulacros (réplicas que não disparam, de treino ou decoração), armas de fogo, munição real ou peças de arma de fogo. Airsoft só com ponteira laranja ou vermelha.</p>
     <label>Título<input name="t" required maxlength="80" placeholder="Ex.: M4 CQB Tokyo Marui com 3 magazines" value="${v("title")}"></label>
     <label>Categoria<select name="c" required>${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === a.cat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <div class="usys"><label>Sistema<select name="s"><option value="">—</option>${Object.keys(SIS).map(k => `<option ${k === a.sys ? "selected" : ""}>${k}</option>`).join("")}</select></label>
-      <label>FPS cronografado<input name="fps" maxlength="40" placeholder="Ex.: 370 FPS / 0,20 g" value="${v("fps")}"></label></div>
+      <label>FPS (BBs 0,20 g)<input name="fps" maxlength="40" inputmode="numeric" placeholder="Ex.: 370" value="${v("fps")}"></label>
+      <label class="inline decl"><input type="checkbox" name="decl" ${a.decl ? "checked" : ""}> Declaro que sou maior de 18 anos e que tenho a nota fiscal ou outro comprovante de origem lícita deste airsoft, que vou repassar ao comprador.</label></div>
     <label>Marca / modelo (opcional)<input name="b" maxlength="80" value="${v("brand")}"></label>
     <label>Condição<select name="co">${Object.entries(COND).map(([k, l]) => `<option value="${k}" ${k === (a.cond || "usado") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Preço (R$)<input name="p" type="number" min="0" step="0.01" inputmode="decimal" required value="${v("price")}"></label>
@@ -163,10 +166,11 @@ function usedForm(a, reload) {
     <label>Estado<select name="uf" required>${ufOptions(a.uf || S.me.uf || "")}</select></label>
     <label>Cidade<span class="citw"></span></label>
     <label>Fotos (até 4)${ed && a.media?.length ? " — envie novas só se quiser trocar todas" : ""}<input type="file" name="f" accept="image/*" multiple ${ed ? "" : "required"}></label>
+    <p class="meta">${"O 6mm não vende, não recebe pagamentos e não faz entregas: só aproxima quem anuncia e quem procura. A venda, a nota fiscal e o transporte são responsabilidade de quem negocia, conforme a Portaria nº 02-COLOG/2010."}</p>
     <p class="meta">O anúncio fica no ar por ${DIAS} dias. Depois, é só tocar em <b>Renovar</b>.</p>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Publicar anúncio"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), sysBox = fm.querySelector(".usys");
-    const tog = () => { sysBox.hidden = !(fm.c.value === "replica" || fm.c.value === "pistola"); };
+    const tog = () => { const arma = fm.c.value === "replica" || fm.c.value === "pistola"; sysBox.hidden = !arma; fm.decl.required = arma; };
     fm.c.onchange = tog; tog();
     bindCityPicker(fm, a.mun || (a.uf ? "" : S.me.mun || ""));
     fm.onsubmit = async e => {
@@ -181,7 +185,7 @@ function usedForm(a, reload) {
         for (const x of files) media.push(await saveMedia(x, S.user.uid, 1280));
         const arma = fm.c.value === "replica" || fm.c.value === "pistola";
         const data = {
-          title: fm.t.value.trim(), cat: fm.c.value, sys: arma ? fm.s.value : "", fps: arma ? fm.fps.value.trim() : "", brand: fm.b.value.trim(),
+          title: fm.t.value.trim(), cat: fm.c.value, sys: arma ? fm.s.value : "", fps: arma ? fm.fps.value.trim() : "", brand: fm.b.value.trim(), decl: arma ? fm.decl.checked : false,
           cond: fm.co.value, price: Number(fm.p.value), trade: fm.tr.checked, desc: fm.d.value.trim(), uf, mun, region: regionOf(uf),
           ...(media.length ? { media } : {})
         };

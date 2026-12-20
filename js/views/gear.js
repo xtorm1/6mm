@@ -5,7 +5,7 @@ import { esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when,
 import { notify } from "../data.js";
 
 // ---------- Meu equipamento ----------
-const CATS = { principal: "Réplica principal", secundaria: "Réplica secundária", tatico: "Equipamento tático", protecao: "Proteção", acessorio: "Acessório" };
+const CATS = { principal: "Airsoft principal", secundaria: "Airsoft secundário", tatico: "Equipamento tático", protecao: "Proteção", acessorio: "Acessório" };
 const MAX = 20;
 
 export async function mountLoadout(box, id, mine) {
@@ -24,7 +24,7 @@ export async function mountLoadout(box, id, mine) {
         <span class="chip">${esc(CATS[it.cat] || "Item")}</span><b>${esc(it.name)}</b>
         ${it.fps ? `<span class="fpsb">⚡ ${esc(/^\d+([.,]\d+)?$/.test(String(it.fps).trim()) ? `${String(it.fps).trim()} FPS (BBs 0,20 g)` : it.fps)}</span>` : ""}${it.desc ? `<small>${esc(it.desc)}</small>` : ""}
         ${mine ? `<span class="gact"><button class="ghost" data-gedit="${i}">Editar</button><button class="x" data-gdel="${i}">Remover</button></span>` : ""}</div>`).join("")}</div>`
-      : `<p class="meta">${mine ? "Mostre suas réplicas, seu equipamento tático e o FPS (BBs 0,20 g)." : "Nenhum equipamento cadastrado."}</p>`)
+      : `<p class="meta">${mine ? "Mostre seu airsoft, seu equipamento tático e o FPS (BBs 0,20 g)." : "Nenhum equipamento cadastrado."}</p>`)
       + (mine && items.length < MAX ? `<button class="pri" data-gadd style="margin-top:10px">+ Adicionar equipamento</button><small class="meta" style="display:block;margin-top:4px">${items.length} de ${MAX} itens</small>` : "");
     box.querySelector("[data-gadd]")?.addEventListener("click", () => itemForm(null, it => save([...items, it])));
     box.querySelectorAll("[data-gedit]").forEach(b => b.onclick = () => { const i = +b.dataset.gedit; itemForm(items[i], it => save(items.map((x, j) => j === i ? it : x))); });
@@ -43,7 +43,7 @@ function itemForm(it, done) {
   modal(ed ? "Editar equipamento" : "Adicionar equipamento", `<form>
     <label>Tipo<select name="cat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${k === it.cat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Nome / modelo<input name="nm" maxlength="80" required value="${esc(it.name || "")}" placeholder="Ex.: M4 CQB Tokyo Marui"></label>
-    <label>FPS (réplicas)<input name="fps" maxlength="40" inputmode="numeric" value="${esc(it.fps || "")}" placeholder="Ex.: 380"><small class="meta">Medido no cronógrafo com BBs de 0,20 g.</small></label>
+    <label>FPS (airsoft)<input name="fps" maxlength="40" inputmode="numeric" value="${esc(it.fps || "")}" placeholder="Ex.: 380"><small class="meta">Medido no cronógrafo com BBs de 0,20 g.</small></label>
     <label>Detalhes (upgrades, marca, cor…)<input name="desc" maxlength="200" value="${esc(it.desc || "")}"></label>
     ${it.photo ? `<span class="covprev" style="max-width:160px">${img(it.photo, "", "")}</span>` : ""}
     <label>Foto${it.photo ? " (envie outra só para trocar)" : " (opcional)"}<input type="file" name="photo" accept="image/*"></label>
