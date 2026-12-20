@@ -178,7 +178,8 @@ service cloud.firestore {
                 && request.resource.data.get('event', null) == null))
         && request.resource.data.visibility in ['public', 'private']
         && str(request.resource.data.text, 0, 3000) && request.resource.data.media.size() <= 4
-        && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts);
+        && request.resource.data.reactions == {} && request.resource.data.commentCount == 0 && isNow(request.resource.data.ts)
+        && (request.resource.data.get('loc', null) == null || request.resource.data.loc.keys().hasOnly(['f', 'n', 'mun', 'uf']));
       allow update: if active() && (
         ((resource.data.author == uid() || (resource.data.get('by', '') == uid() && (isTL(resource.data.author) || temPerm(resource.data.author, 'postar'))))
           && onlyKeys(['text', 'visibility', 'media', 'tags', 'kind', 'edited', 'event', 'eventName'])

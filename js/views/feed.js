@@ -7,6 +7,7 @@ import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange, ytFromText, ytStrip, ytClean } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } from "../mention.js";
+import { locChip, cleanLoc, pickLoc, locLabel, lastGameField, fromField } from "../postloc.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
@@ -43,7 +44,7 @@ export function mountPosts(box, emptyHtml = "", onRemove = null) {
     return `<article class="card" data-id="${esc(p.id)}">
       <div class="ch">${userLink(u, { after: p.by && p.by !== p.author && gestao(p.author) ? `<span class="porq">por ${esc(users[p.by]?.name || "membro")}</span>` : "" })}<small>${when(p.ts)}${p.edited ? " · editado" : ""}${p.visibility === "private" ? " · privado" : ""}</small>
         ${mine && !p.shareOf ? `<button class="x" data-editpost="${esc(p.id)}" aria-label="Editar publicação">Editar</button>` : ""}${mine || S.admin ? `<button class="x" data-delpost="${esc(p.id)}" aria-label="Apagar publicação">Apagar</button>` : `<button class="x" data-rep="post/${esc(p.id)}/${esc(p.author)}" aria-label="Denunciar">Denunciar</button>`}</div>
-      ${KIND_LABEL[p.kind] || p.event ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}</p>` : ""}
+      ${KIND_LABEL[p.kind] || p.event || p.loc ? `<p class="ptags">${KIND_LABEL[p.kind] ? `<span class="chip k-${esc(p.kind)}">${KIND_LABEL[p.kind].join(" ")}</span>` : ""}${p.event ? `<a class="chip evtag" href="#evento/${esc(p.event)}">📷 ${esc(p.eventName || "Evento")}</a>` : ""}${locChip(p.loc)}</p>` : ""}
       ${ytStrip(p.text) ? `<p class="txt">${richText(ytStrip(p.text))}</p>` : ""}
       ${ytFromText(p.text)}
       ${pics(p.media)}
@@ -191,7 +192,8 @@ export async function createPost(text, files = [], shareOf = null, extra = {}) {
     text: ytClean(text).slice(0, 3000), media, shareOf: shareOf || null,
     visibility: !como && S.me.private ? "private" : "public", reactions: {}, commentCount: 0, ts: serverTimestamp(),
     ...(tagsOf(text).length ? { tags: tagsOf(text) } : {}),
-    ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {})
+    ...(KINDS_POST[extra.kind] ? { kind: extra.kind } : {}), ...(extra.event ? { event: extra.event, eventName: String(extra.eventName || "").slice(0, 120) } : {}),
+    ...(extra.loc ? { loc: cleanLoc(extra.loc) } : {})
   });
   // publicação em nome de uma Equipe/Associação (ou da própria conta da equipe): entra na Atividade da equipe
   if (como || ["equipe", "associacao"].includes(S.me.type)) import("../atividade.js").then(m => m.logTeam(como ? como.id : S.user.uid, "post", text.slice(0, 80) || "(foto)", ref.id)).catch(() => { });
@@ -399,6 +401,7 @@ export async function renderFeed(el, _, alive) {
         <select name="ev" aria-label="Marcar evento" style="width:auto;flex:1;min-width:130px" hidden><option value="">📷 Marcar evento</option></select>
       </div><div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
         <label class="ghost" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Fotos (até 4)<input type="file" name="f" accept="image/*" multiple hidden></label>
+        <button type="button" class="ghost locbtn" id="locb">📍 Local</button>
         <span class="meta" id="nf"></span><button class="pri">Publicar</button></div>
     </form>
     <div class="fbar"><select id="sortsel" aria-label="Ordenar"><option value="recentes">Mais recentes</option><option value="relevantes">Mais relevantes</option></select>
@@ -481,7 +484,22 @@ export async function renderFeed(el, _, alive) {
   const comp = $("#comp", el);
   if (S.visitor) comp.hidden = true; // visitante só lê
   // "Marcar evento": jogos em que a pessoa confirmou presença → vai para o álbum do evento
+  // 📍 Local: sugestões automáticas; em "Relato de jogo" ou ao marcar um evento, já vem o campo do jogo
+  let loc = null, locManual = false, meusEvs = [];
+  const drawLoc = () => { const b = $("#locb", el); if (b) { b.textContent = loc ? `📍 ${locLabel(loc)} ✕` : "📍 Local"; b.classList.toggle("on", !!loc); } };
+  const autoLoc = async () => {
+    if (locManual) return;
+    const { listFields } = await import("./fields.js"); const fields = await listFields().catch(() => []);
+    const ev = meusEvs.find(e => e.id === comp.ev.value);
+    const f = ev?.field ? fields.find(x => x.id === ev.field) : null;
+    if (f) loc = fromField(f);
+    else if (comp.k.value === "relato") loc = lastGameField(meusEvs, fields)?.loc || loc;
+    drawLoc();
+  };
+  $("#locb", el)?.addEventListener("click", () => pickLoc(loc, meusEvs, l => { loc = l; locManual = true; drawLoc(); }));
+  comp.k.addEventListener("change", autoLoc); comp.ev.addEventListener("change", autoLoc);
   if (!S.visitor) myRecentEvents().then(ok => {
+    meusEvs = ok;
     if (!ok.length || !alive()) return;
     comp.ev.innerHTML = '<option value="">📷 Marcar evento</option>' + ok.map(e => `<option value="${esc(e.id)}">📷 ${esc(e.name)}</option>`).join("");
     comp.ev.hidden = false;
@@ -506,9 +524,9 @@ export async function renderFeed(el, _, alive) {
     try {
       const evOpt = comp.ev.selectedOptions[0];
       const como = comoList.find(x => x.id === comp.como?.value);
-      const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "", como: como ? { id: como.id, type: como.type } : null });
+      const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "", loc, como: como ? { id: como.id, type: como.type } : null });
       tagged.forEach(i => notify(i, "mention_post", id, text));
-      comp.reset(); comp.como?.onchange?.(); $("#nf", el).textContent = "";
+      comp.reset(); comp.como?.onchange?.(); $("#nf", el).textContent = ""; loc = null; locManual = false; drawLoc();
       if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }
       toast(como ? `Publicado em nome de ${como.name}!` : "Publicado!");
     } catch (err) { toast(errMsg(err)); }

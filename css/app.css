@@ -701,3 +701,13 @@ body:has(#normasft:not([hidden])) #view{padding-top:8px}
 .legalnote{margin:-4px 0 12px;font-size:12px;line-height:1.4;color:#ebe7da;text-shadow:0 1px 2px #000}
 .decl{align-items:flex-start;font-size:13px;line-height:1.4}.decl input{margin-top:3px}
 .crline{margin:6px 0;font-size:14px}
+
+/* 📍 local da publicação */
+.locbtn{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.locbtn.on{border-color:#ff6b1a;color:#ff8a3d}
+.chip.loctag{text-decoration:none}
+.locl{display:grid;gap:8px}
+.locopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;box-shadow:none}
+.locopt small{color:var(--mute);font-weight:400}
+.locout summary{cursor:pointer;padding:8px 2px;font-weight:700}
+.locout form{display:grid;gap:8px;margin-top:6px}
