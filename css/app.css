@@ -711,3 +711,6 @@ body:has(#normasft:not([hidden])) #view{padding-top:8px}
 .locopt small{color:var(--mute);font-weight:400}
 .locout summary{cursor:pointer;padding:8px 2px;font-weight:700}
 .locout form{display:grid;gap:8px;margin-top:6px}
+.locbusca{display:flex;gap:8px}.locbusca select{flex:none;width:84px}.locbusca input{flex:1;min-width:0}
+.locres{display:grid;gap:6px}.locres:empty{display:none}
+.loch{margin:6px 2px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}

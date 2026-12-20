@@ -7,7 +7,7 @@ import { S, track } from "../state.js";
 import { $, esc, toast, errMsg, modal, confirmBox, saveMedia, dropMedia, img, when, getUsers, userLink, avatar, displayName, TYPES, EMO, fmtRange, ytFromText, ytStrip, ytClean } from "../ui.js";
 import { notify, report, myMutuals } from "../data.js";
 import { encodeMentions, richText, tagsOf, normTag, seedMentions, plainText } from "../mention.js";
-import { locChip, cleanLoc, pickLoc, locLabel, lastGameField, fromField } from "../postloc.js";
+import { locChip, cleanLoc, pickLoc, locLabel, lastGameField, fromField, rememberLoc } from "../postloc.js";
 
 // ---------- lista de publicações reutilizável (feed, perfil, post único) ----------
 export function mountPosts(box, emptyHtml = "", onRemove = null) {
@@ -526,7 +526,7 @@ export async function renderFeed(el, _, alive) {
       const como = comoList.find(x => x.id === comp.como?.value);
       const id = await createPost(text, files, null, { kind: comp.k.value, event: comp.ev.value, eventName: comp.ev.value ? evOpt?.textContent.replace(/^📷\s*/, "") : "", loc, como: como ? { id: como.id, type: como.type } : null });
       tagged.forEach(i => notify(i, "mention_post", id, text));
-      comp.reset(); comp.como?.onchange?.(); $("#nf", el).textContent = ""; loc = null; locManual = false; drawLoc();
+      comp.reset(); comp.como?.onchange?.(); $("#nf", el).textContent = ""; rememberLoc(loc); loc = null; locManual = false; drawLoc();
       if (S.me.private) { const s = await getDoc(doc(db, "posts", id)); priv = [{ id, ...s.data() }, ...priv]; show(); }
       toast(como ? `Publicado em nome de ${como.name}!` : "Publicado!");
     } catch (err) { toast(errMsg(err)); }
