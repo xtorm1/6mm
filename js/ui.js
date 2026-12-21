@@ -27,7 +27,7 @@ export const SOCIAIS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["
 export const TERMS = "Ao criar seu perfil, você declara estar ciente de que não é dono do perfil criado: você apenas utiliza a rede social 6mm gratuitamente e pode deixar de fazer parte dela a qualquer momento, sem aviso prévio. Você também se compromete a respeitar as normas da comunidade e as leis vigentes no Brasil.";
 
 export const NORMAS = [
-  "Respeite a Portaria nº 02-COLOG, de 26 de fevereiro de 2010, que regulamenta réplicas, simulacros de arma de fogo e armas de pressão (incluindo airsoft e paintball) no âmbito do Exército Brasileiro, bem como Normas correlatas.",
+  "Respeite a Portaria nº 002-COLOG, de 26 de fevereiro de 2010, que regulamenta réplicas, simulacros de arma de fogo e armas de pressão (incluindo airsoft e paintball) no âmbito do Exército Brasileiro, bem como Normas correlatas.",
   "Airsoft é esporte: nada de conteúdo com armas de fogo reais, munição real ou incentivo à violência.",
   "Airsoft sempre com ponteira laranja ou vermelha, transportado sem exposição.",
   "Proibido anunciar produtos ilegais ou sem procedência.",

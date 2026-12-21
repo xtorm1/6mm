@@ -113,7 +113,7 @@ function detail(a, seller, reload) {
     <p class="price" style="font-size:24px;margin:0">${brl(a.price)}</p>
     <p class="meta" style="margin:2px 0 8px"><span class="chip">${esc(CATS[a.cat] || "")}</span><span class="chip">${esc(COND[a.cond] || "")}</span>${a.trade ? '<span class="chip o">🔁 Aceita troca</span>' : ""}${a.status !== "disponivel" ? `<span class="chip ust-${a.status}">${ST[a.status]}</span>` : ""}</p>
     ${a.sys || a.brand || a.fps ? `<p style="margin:0 0 6px">${a.sys ? `<b>Sistema:</b> ${esc(a.sys)} ` : ""}${a.brand ? `<b>Marca/modelo:</b> ${esc(a.brand)} ` : ""}${a.fps ? `<b>FPS:</b> ${esc(/^\d+([.,]\d+)?$/.test(String(a.fps).trim()) ? a.fps + " (BBs 0,20 g)" : a.fps)}` : ""}</p>` : ""}
-    ${a.cat === "replica" || a.cat === "pistola" ? `<p class="legalbox">⚖️ <b>Antes de comprar:</b> a venda é só para maiores de 18 anos. Peça a <b>nota fiscal</b> ou o comprovante de origem lícita e guarde. No transporte, leve o airsoft desmuniciado e guardado, sem ficar à mostra (Portaria nº 02-COLOG/2010).${a.decl ? "<br>✅ O vendedor declarou ter o comprovante de origem lícita." : ""}</p>` : ""}
+    ${a.cat === "replica" || a.cat === "pistola" ? `<p class="legalbox">⚖️ <b>Antes de comprar:</b> a venda é só para maiores de 18 anos. Peça a <b>nota fiscal</b> ou o comprovante de origem lícita e guarde. No transporte, leve o airsoft desmuniciado e guardado, sem ficar à mostra (Portaria nº 002-COLOG/2010).${a.decl ? "<br>✅ O vendedor declarou ter o comprovante de origem lícita." : ""}</p>` : ""}
     ${a.desc ? `<p class="txt">${linkify(a.desc)}</p>` : ""}
     <p class="meta">📍 ${esc(loc(a))} · anunciado ${when(a.ts)}${mineAd ? ` · ${left > 0 ? `vence em ${left} dia${left === 1 ? "" : "s"}` : "vencido"}` : ""}</p>
     ${seller ? userLink(seller) : ""}${mineAd ? statsLine("used", a.id) : ""}</div>
@@ -166,7 +166,7 @@ function usedForm(a, reload) {
     <label>Estado<select name="uf" required>${ufOptions(a.uf || S.me.uf || "")}</select></label>
     <label>Cidade<span class="citw"></span></label>
     <label>Fotos (até 4)${ed && a.media?.length ? " — envie novas só se quiser trocar todas" : ""}<input type="file" name="f" accept="image/*" multiple ${ed ? "" : "required"}></label>
-    <p class="meta">${"O 6mm não vende, não recebe pagamentos e não faz entregas: só aproxima quem anuncia e quem procura. A venda, a nota fiscal e o transporte são responsabilidade de quem negocia, conforme a Portaria nº 02-COLOG/2010."}</p>
+    <p class="meta">${"O 6mm não vende, não recebe pagamentos e não faz entregas: só aproxima quem anuncia e quem procura. A venda, a nota fiscal e o transporte são responsabilidade de quem negocia, conforme a Portaria nº 002-COLOG/2010."}</p>
     <p class="meta">O anúncio fica no ar por ${DIAS} dias. Depois, é só tocar em <b>Renovar</b>.</p>
     <div class="row"><button type="button" class="ghost" data-close>Cancelar</button><button class="pri">${ed ? "Salvar" : "Publicar anúncio"}</button></div></form>`, (b, close) => {
     const fm = b.querySelector("form"), sysBox = fm.querySelector(".usys");
