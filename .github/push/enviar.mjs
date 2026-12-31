@@ -5,7 +5,7 @@ import admin from "firebase-admin";
 
 admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: "mm-91728" });
 const db = admin.firestore(), fcm = admin.messaging();
-const APP = "https://6mm.app.br/";
+const APP = "https://xtorm1.github.io/6mm/";
 
 // textos e links: lidos da própria tela de notificações, para ficarem sempre iguais aos do app
 let TXT = {}, LINK = () => "#alertas";
