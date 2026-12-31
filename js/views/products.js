@@ -49,7 +49,7 @@ export async function renderProducts(el, arg, alive) {
   const sellers = {};
   let seller = isType("lojista", "armeiro") || !!S.me.armeiro || S.admin, stores = [];
   el.innerHTML = `<div class="sec"><div><h2>Market</h2><p id="mdesc"></p></div></div>
-    <p class="legalnote">⚖️ O 6mm não vende, não recebe pagamentos e não faz entregas: só aproxima quem anuncia e quem procura. A venda, a nota fiscal e o transporte são responsabilidade de quem negocia, conforme a <a class="portlink" href="https://www.dfpc.eb.mil.br/index.php/downloads?task=download.send&amp;id=207&amp;catid=3&amp;m=0" target="_blank" rel="noopener">Portaria nº 002-COLOG/2010</a>.</p>
+    <p class="legalnote">⚖️ O 6mm não vende, não recebe pagamentos e não faz entregas: só aproxima quem anuncia e quem procura. A venda, a nota fiscal e o transporte são responsabilidade de quem negocia, conforme a <a class="portlink" title="Abrir a Portaria no site da DFPC (Exército)" href="https://www.dfpc.eb.mil.br/index.php/downloads/summary/3-legislacao/207-portaria-02-colog-simulacro-e-armas-de-presso-pdf" target="_blank" rel="noopener">Portaria nº 002-COLOG/2010</a>.</p>
     <div class="mbar"><div class="seg" id="mside" role="tablist">${Object.entries(SIDES).map(([k, [l]]) => `<button role="tab" data-side="${k}">${l}</button>`).join("")}</div><button class="pri" id="np">+ Anunciar</button></div>
     <div id="mpeople" class="mpeople"></div>
     <div class="chips" id="pf"><button data-f="todos" class="on">Todos</button><button data-f="fav">Favoritos</button></div>

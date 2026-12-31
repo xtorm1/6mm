@@ -28,9 +28,9 @@ export const TERMS = "Ao criar seu perfil, você declara estar ciente de que nã
 
 // endereço do app sem "https://" (xtorm1.github.io/6mm/ hoje; 6mm.app.br/ com o domínio próprio)
 export const SITE = (location.host + location.pathname.replace(/[^/]*$/, "")).replace(/\/$/, "");
-export const PORTARIA_URL = "https://www.dfpc.eb.mil.br/index.php/downloads?task=download.send&id=207&catid=3&m=0";
+export const PORTARIA_URL = "https://www.dfpc.eb.mil.br/index.php/downloads/summary/3-legislacao/207-portaria-02-colog-simulacro-e-armas-de-presso-pdf";
 // texto das normas com o nome da Portaria virando link para o documento oficial (Exército / DFPC)
-export const normaHtml = n => esc(n).replace(/Portaria nº 002-COLOG(\/2010)?/, m => `<a class="portlink" href="${PORTARIA_URL}" target="_blank" rel="noopener">${m}</a>`);
+export const normaHtml = n => esc(n).replace(/Portaria nº 002-COLOG(\/2010)?/, m => `<a class="portlink" title="Abrir a Portaria no site da DFPC (Exército)" href="${PORTARIA_URL}" target="_blank" rel="noopener">${m}</a>`);
 export const NORMAS = [
   "Respeite a Portaria nº 002-COLOG, de 26 de fevereiro de 2010, que regulamenta réplicas, simulacros de arma de fogo e armas de pressão (incluindo airsoft e paintball) no âmbito do Exército Brasileiro, bem como Normas correlatas.",
   "Airsoft é esporte: nada de conteúdo com armas de fogo reais, munição real ou incentivo à violência.",
