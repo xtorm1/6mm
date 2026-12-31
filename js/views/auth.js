@@ -5,7 +5,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch, orderBy, limit, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, normaHtml, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
+import { SITE, $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, normaHtml, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
 import { enterApp, enterVisitor } from "../app.js";
 import { notify } from "../data.js";
 import { ufOptions, regionOf, bindCityPicker } from "../geo.js";
@@ -254,7 +254,7 @@ export async function renderEditProfile(el, arg, alive) {
   }
   el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Editar perfil</h2><p>${own ? "" : `<span class="chip o">Admin</span> Editando <b>${esc(u.name)}</b> · `}Tipo: <b>${esc(TYPES[type])}</b></p></div></div>
     ${own ? `<fieldset class="hbox"><legend>Seu link curto</legend>
-      <div class="hrow"><span>xtorm1.github.io/6mm/#@</span><input id="hnd" maxlength="25" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="seunome" value="${esc(u.handle || "")}"><button type="button" class="pri" id="hsave">Salvar</button></div>
+      <div class="hrow"><span>${SITE}/#@</span><input id="hnd" maxlength="25" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="seunome" value="${esc(u.handle || "")}"><button type="button" class="pri" id="hsave">Salvar</button></div>
       <small class="meta" id="hmsg">3 a 25 caracteres: letras minúsculas, números, ponto ou _. É o que aparece no link para compartilhar seu perfil.</small></fieldset>` : ""}
     <form id="pf">${profileFields(type, u, d)}
     ${own ? `<fieldset><legend>Notificações</legend><label class="inline"><input type="checkbox" name="notif" ${u.notif !== false ? "checked" : ""}> Receber notificações no navegador</label><p class="meta">Funciona enquanto o 6mm estiver aberto (em outra aba ou minimizado).</p></fieldset>` : ""}
@@ -288,7 +288,7 @@ export async function renderEditProfile(el, arg, alive) {
         b.update(doc(db, "users", self), { handle: v });
         await b.commit();
         u.handle = v; S.me.handle = v; forgetUser(self);
-        msg.textContent = v ? `Pronto! Seu link: xtorm1.github.io/6mm/#@${v}` : "Link curto removido.";
+        msg.textContent = v ? `Pronto! Seu link: ${SITE}/#@${v}` : "Link curto removido.";
         toast(v ? "Link curto salvo!" : "Link curto removido.");
       } catch (e) { toast(errMsg(e)); }
       btn.disabled = false;

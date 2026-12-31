@@ -26,6 +26,8 @@ export const SOCIAIS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["
 
 export const TERMS = "Ao criar seu perfil, você declara estar ciente de que não é dono do perfil criado: você apenas utiliza a rede social 6mm gratuitamente e pode deixar de fazer parte dela a qualquer momento, sem aviso prévio. Você também se compromete a respeitar as normas da comunidade e as leis vigentes no Brasil.";
 
+// endereço do app sem "https://" (xtorm1.github.io/6mm/ hoje; 6mm.app.br/ com o domínio próprio)
+export const SITE = (location.host + location.pathname.replace(/[^/]*$/, "")).replace(/\/$/, "");
 export const PORTARIA_URL = "https://www.dfpc.eb.mil.br/index.php/publicacoes/category/89-comando-logisgico-colog?download=373:portaria-002-colog-de-26fev10";
 // texto das normas com o nome da Portaria virando link para o documento oficial (Exército / DFPC)
 export const normaHtml = n => esc(n).replace(/Portaria nº 002-COLOG(\/2010)?/, m => `<a class="portlink" href="${PORTARIA_URL}" target="_blank" rel="noopener">${m}</a>`);

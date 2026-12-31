@@ -3,7 +3,7 @@ import {
   configured, auth, db, onAuthStateChanged, signOut, sendEmailVerification, doc, getDoc, getDocs, updateDoc, collection, query, where, onSnapshot, limit, setDoc, getCountFromServer, Timestamp, serverTimestamp, writeBatch
 } from "./fb.js";
 import { S } from "./state.js";
-import { $, esc, errMsg, hydrate, toast, modal, forgetUser } from "./ui.js";
+import { SITE, $, esc, errMsg, hydrate, toast, modal, forgetUser } from "./ui.js";
 import { renderLogin, renderOnboarding, renderEditProfile } from "./views/auth.js";
 import { renderFeed, renderPost } from "./views/feed.js";
 import { renderProfile } from "./views/profile.js";
@@ -246,7 +246,7 @@ async function autoHandle() {
     // aviso único: mostra o link criado e oferece trocar
     const box = document.createElement("div");
     box.className = "wrap card hnote";
-    box.innerHTML = `🔗 Criamos seu link curto: <b>xtorm1.github.io/6mm/#@${esc(h)}</b>. Use o ícone de compartilhar no seu perfil para divulgar.
+    box.innerHTML = `🔗 Criamos seu link curto: <b>${SITE}/#@${esc(h)}</b>. Use o ícone de compartilhar no seu perfil para divulgar.
       <div class="row" style="justify-content:flex-start;margin:8px 0 0"><a class="ghost" href="#editar" data-hn>Trocar o @</a><button class="pri" data-hn>OK</button></div>`;
     box.addEventListener("click", e => { if (e.target.closest("[data-hn]")) box.remove(); });
     view.before(box);

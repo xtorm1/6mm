@@ -1,6 +1,6 @@
 // Arte para story (Instagram, WhatsApp Status…): imagem vertical 1080×1920 no visual camuflado do 6mm,
 // entregue pelo menu de compartilhar do celular (ou baixada, quando o aparelho não compartilha arquivos)
-import { toast, mediaSrc, modal } from "./ui.js";
+import { SITE, toast, mediaSrc, modal } from "./ui.js";
 
 const W = 1080, H = 1920;
 const C = { ol: "#3b4321", dark: "#1f2a14", tan: "#cdb98d", cream: "#f1ecdc", acc: "#ff6b1a", ink: "#f1ecdc", mute: "#cdb98d", card: "rgba(22,27,15,.9)" };
@@ -60,7 +60,7 @@ function footer(g, u) {
   g.fillStyle = C.cream; g.textAlign = "center"; g.font = FONT(800, 54, true);
   g.fillText("VEJA NO 6MM", W / 2, H - 175);
   g.fillStyle = C.acc; g.font = FONT(600, 38);
-  g.fillText(u?.handle ? `xtorm1.github.io/6mm/#@${u.handle}` : "xtorm1.github.io/6mm", W / 2, H - 120);
+  g.fillText(u?.handle ? `${SITE}/#@${u.handle}` : SITE, W / 2, H - 120);
   g.textAlign = "left";
 }
 
