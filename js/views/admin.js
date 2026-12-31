@@ -3,7 +3,7 @@ import {
   db, doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, getCountFromServer, serverTimestamp, writeBatch, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, forgetUser, SHARE_ICON } from "../ui.js";
+import { $, esc, toast, errMsg, confirmBox, getUsers, userLink, when, TYPES, NORMAS, normaHtml, forgetUser, SHARE_ICON } from "../ui.js";
 import { UF_NOMES, regionOf, norm, loadAllCities } from "../geo.js";
 
 const cnt = async q => { try { return (await getCountFromServer(q)).data().count; } catch { return null; } };
@@ -36,7 +36,7 @@ export async function renderAdmin(el, _, alive) {
     <h3 class="sub">Perfis</h3>
     <form id="sf" class="cf" style="margin-bottom:10px"><input name="q" placeholder="Buscar pelo nome (início)…" aria-label="Buscar perfil"><button class="pri">Buscar</button></form>
     <div class="card scroll" style="overflow-x:auto"><table><thead><tr><th>Perfil</th><th>Desde</th><th></th></tr></thead><tbody id="ul"></tbody></table></div>
-    <details class="card"><summary><b>Normas da comunidade</b></summary><ul>${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
+    <details class="card"><summary><b>Normas da comunidade</b></summary><ul>${NORMAS.map(n => `<li>${normaHtml(n)}</li>`).join("")}</ul></details>`;
 
   const col = c => collection(db, c);
   const week = Timestamp.fromMillis(Date.now() - 7 * 864e5);

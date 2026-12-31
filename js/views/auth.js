@@ -5,7 +5,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, writeBatch, orderBy, limit, Timestamp
 } from "../fb.js";
 import { S } from "../state.js";
-import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
+import { $, $$, esc, toast, errMsg, saveMedia, img, TYPES, TYPE_DESC, CLASSES, SPECS, SOCIAIS, TERMS, NORMAS, normaHtml, forgetUser, getUser, confirmBox, safeUrl, fmtRange } from "../ui.js";
 import { enterApp, enterVisitor } from "../app.js";
 import { notify } from "../data.js";
 import { ufOptions, regionOf, bindCityPicker } from "../geo.js";
@@ -196,7 +196,7 @@ export function renderOnboarding(el, ok = false) {
   // 1º passo: ciência das Normas da comunidade, antes de qualquer outra coisa
   if (!ok) {
     el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Normas da comunidade</h2><p>Antes de criar seu perfil, leia com atenção. Elas valem para todos no 6mm.</p></div></div>
-      <ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol>
+      <ol class="normas">${NORMAS.map(n => `<li>${normaHtml(n)}</li>`).join("")}</ol>
       <label class="terms"><input type="checkbox" id="nok"><span>Li e estou ciente das <b>Normas da comunidade</b> e me comprometo a respeitá-las.</span></label>
       <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri" id="go" disabled>Continuar</button></div></div>`;
     const ck = $("#nok", el), go = $("#go", el);
@@ -208,7 +208,7 @@ export function renderOnboarding(el, ok = false) {
   el.innerHTML = `<div class="col card"><div class="sec"><div><h2>Crie seu perfil</h2><p>Escolha o tipo de perfil. Essa escolha é obrigatória e não pode ser mudada depois.</p></div></div>
     <form id="of"><div class="types">${Object.entries(TYPES).map(([k, l]) => `<label><input type="radio" name="type" value="${k}" required>${l}<small>${TYPE_DESC[k]}</small></label>`).join("")}</div>
     <div id="fields"><p class="meta">Escolha um tipo para continuar.</p></div>
-    <details style="margin-bottom:12px"><summary>✅ Você deu ciência das <b>Normas da comunidade</b> (rever)</summary><ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol></details>
+    <details style="margin-bottom:12px"><summary>✅ Você deu ciência das <b>Normas da comunidade</b> (rever)</summary><ol class="normas">${NORMAS.map(n => `<li>${normaHtml(n)}</li>`).join("")}</ol></details>
     <label class="terms"><input type="checkbox" name="terms" required><span>${esc(TERMS)} Leia a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
     <div class="row"><button type="button" class="ghost" id="out">Sair</button><button class="pri">Criar perfil</button></div></form></div>`;
   const f = $("#of", el);

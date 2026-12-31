@@ -26,6 +26,9 @@ export const SOCIAIS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["
 
 export const TERMS = "Ao criar seu perfil, você declara estar ciente de que não é dono do perfil criado: você apenas utiliza a rede social 6mm gratuitamente e pode deixar de fazer parte dela a qualquer momento, sem aviso prévio. Você também se compromete a respeitar as normas da comunidade e as leis vigentes no Brasil.";
 
+export const PORTARIA_URL = "https://www.dfpc.eb.mil.br/index.php/publicacoes/category/89-comando-logisgico-colog?download=373:portaria-002-colog-de-26fev10";
+// texto das normas com o nome da Portaria virando link para o documento oficial (Exército / DFPC)
+export const normaHtml = n => esc(n).replace(/Portaria nº 002-COLOG(\/2010)?/, m => `<a class="portlink" href="${PORTARIA_URL}" target="_blank" rel="noopener">${m}</a>`);
 export const NORMAS = [
   "Respeite a Portaria nº 002-COLOG, de 26 de fevereiro de 2010, que regulamenta réplicas, simulacros de arma de fogo e armas de pressão (incluindo airsoft e paintball) no âmbito do Exército Brasileiro, bem como Normas correlatas.",
   "Airsoft é esporte: nada de conteúdo com armas de fogo reais, munição real ou incentivo à violência.",
@@ -39,7 +42,7 @@ export const NORMAS = [
 
 // Normas sempre à mão: qualquer elemento com data-normas abre a lista
 export function openNormas() {
-  modal("📜 Normas da comunidade", `<ol class="normas">${NORMAS.map(n => `<li>${esc(n)}</li>`).join("")}</ol><div class="row"><button class="pri" data-close>Entendi</button></div>`);
+  modal("📜 Normas da comunidade", `<ol class="normas">${NORMAS.map(n => `<li>${normaHtml(n)}</li>`).join("")}</ol><div class="row"><button class="pri" data-close>Entendi</button></div>`);
 }
 document.addEventListener("click", e => { const a = e.target.closest?.("[data-normas]"); if (!a) return; e.preventDefault(); openNormas(); });
 

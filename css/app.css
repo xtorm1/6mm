@@ -714,3 +714,7 @@ body:has(#normasft:not([hidden])) #view{padding-top:8px}
 .locbusca{display:flex;gap:8px}.locbusca select{flex:none;width:84px}.locbusca input{flex:1;min-width:0}
 .locres{display:grid;gap:6px}.locres:empty{display:none}
 .loch{margin:6px 2px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+
+/* link para a Portaria (documento oficial) */
+.portlink{color:inherit;text-decoration:underline;text-underline-offset:2px}
+#normasft a.portlink{color:#ebe7da;font-weight:400;text-decoration:underline}
